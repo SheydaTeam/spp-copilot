@@ -4,7 +4,7 @@
 
 **Phase 1 — PHP Subset Analyzer & Compiler Foundation**
 
-Status: **READY_FOR_APPROVAL**
+Status: **IN_PROGRESS (regression fix pending matrix rerun)**
 
 ## Completed
 
@@ -24,10 +24,13 @@ Status: **READY_FOR_APPROVAL**
   PHP 8.0 CI exposed it as a parser incompatibility.
 - GitHub Actions compiler matrix run `47345448237` passed PHP 8.0, 8.1, 8.2,
   8.3, 8.4, and 8.5.
+- Added a regression test showing unsupported top-level statements were
+  silently dropped; analyzer now rejects statements without explicit lowering.
 
 ## Pending
 
 - CI matrix passed on PHP 8.0, 8.1, 8.2, 8.3, 8.4, and 8.5.
+- Re-run matrix after the latest unsupported-statement analyzer change.
 - Expand call-site typing metadata and VM semantics in later phases.
 - Expand AST coverage only as exact semantics are approved.
 - Approve or revise ADR decisions before later phases.
@@ -69,8 +72,16 @@ These constraints are not substitutes for the missing specifications.
 Local: PHP 8.5.13, compiler suite passes.
 GitHub Actions run `47345448237`: PHP 8.0, 8.1, 8.2, 8.3, 8.4, and 8.5 all pass.
 
+## Phase 2 readiness
+
+Phase 2 has been requested but cannot emit bytecode yet. `BYTECODE-SPEC.md`
+references a nonexistent bytecode-profile ADR and contains only conceptual
+opcodes. Proposed `ADR-013-BYTECODE-PROFILE.md` defines a narrow profile and is
+pending maintainer approval. Do not implement opcode generation, operand
+encoding, or verifier behavior from this proposal until approved.
+
 ## Next action
 
-1. Execute the GitHub Actions matrix on PHP 8.0-8.5.
-2. Review and accept/reject the unresolved implementation decisions.
-3. Add or correct implementation only for constructs demonstrably covered by tests.
+1. Re-run the PHP 8.0-8.5 CI matrix after the analyzer regression fix.
+2. Approve or revise ADR-013.
+3. Resume Phase 2 only after both gates pass.

@@ -54,6 +54,7 @@ final class FeatureRegistry
             ['php.anonymous-class', 'UNSUPPORTED', ['Expr\New_', 'Stmt\Class_'], 'Anonymous class lowering is deferred.'],
             ['php.variable-variable', 'UNSUPPORTED', ['Expr\Variable'], 'Variable variable names are rejected.'],
             ['php.dynamic-property', 'UNSUPPORTED', ['Expr\PropertyFetch'], 'Dynamic member names are rejected.'],
+            ['php.unlowered-node', 'UNSUPPORTED', ['Stmt'], 'Any AST statement without an explicit IR transformation is rejected.'],
         ];
 
         foreach ($features as [$id, $status, $syntax, $constraint]) {

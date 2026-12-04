@@ -61,6 +61,9 @@ final class CompatibilityAnalyzer
             $featureId = 'php.dynamic-property'; $message = 'Dynamic property names are unsupported.';
         } elseif ($node instanceof Node\Expr\New_ && $node->class instanceof Node\Stmt\Class_) {
             $featureId = 'php.anonymous-class'; $message = 'Anonymous classes are unsupported.';
+        } elseif ($node instanceof Node\Stmt && !$this->hasStatementLowering($node)) {
+            $featureId = 'php.unlowered-node';
+            $message = 'Statement has no explicit IR transformation: ' . $class;
         }
 
         if ($featureId !== null) {
@@ -90,5 +93,21 @@ final class CompatibilityAnalyzer
                 }
             }
         }
+    }
+
+    private function hasStatementLowering(Node\Stmt $node): bool
+    {
+        return $node instanceof Node\Stmt\Namespace_
+            || $node instanceof Node\Stmt\Use_
+            || $node instanceof Node\Stmt\GroupUse
+            || $node instanceof Node\Stmt\Declare_
+            || $node instanceof Node\Stmt\Function_
+            || $node instanceof Node\Stmt\Class_
+            || $node instanceof Node\Stmt\ClassMethod
+            || $node instanceof Node\Stmt\Property
+            || $node instanceof Node\Stmt\Expression
+            || $node instanceof Node\Stmt\Return_
+            || $node instanceof Node\Stmt\Throw_
+            || $node instanceof Node\Stmt\If_;
     }
 }

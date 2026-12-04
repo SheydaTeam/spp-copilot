@@ -70,6 +70,12 @@ PHP;
         (new Compiler())->compileSource('/fixture.php', '<?php $name = "strlen"; $name("x");');
     }
 
+    public function testRejectsUnsupportedTopLevelStatementInsteadOfDroppingIt(): void
+    {
+        $this->expectException(CompilationException::class);
+        (new Compiler())->compileSource('/fixture.php', '<?php echo "must not be dropped";');
+    }
+
     public function testReportsMultipleUnsupportedNodes(): void
     {
         try {
