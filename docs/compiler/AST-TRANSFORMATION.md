@@ -13,6 +13,8 @@ classes.
   nodes lower explicitly.
 - Unsupported constructs are rejected before transformation by the compatibility
   analyzer.
+- The transformer reads `declare(strict_types=1)` as module metadata only.
+  The absence of a declaration always produces `typingMode: weak`.
 
 ## Source locations
 

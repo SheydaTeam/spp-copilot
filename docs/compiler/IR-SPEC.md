@@ -10,6 +10,11 @@ excluded.
 - ClassDeclaration, TypeDescriptor
 - Literal, Variable, Assignment, BinaryOperation, UnaryOperation
 - Call, ArrayLiteral, IfStatement, ReturnStatement, ThrowStatement
+- Module typing metadata: `typingMode` is `weak` or `strict`
+
+The module mode records the source unit's `strict_types` declaration. It never
+requires or injects the declaration. Call-site mode will be added by later IR
+phases and must remain separate from callee-module mode.
 
 ## Determinism
 

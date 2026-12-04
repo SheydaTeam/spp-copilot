@@ -33,6 +33,10 @@ It is an evidence-based pre-specification audit, not an implementation audit.
 10. **Compiler dependencies:** Dependency constraints are unresolved.
 11. **Runtime packaging:** Autoloading and distribution layout are unresolved.
 12. **Diagnostics:** Source maps and diagnostic stability are unresolved.
+13. **Scalar typing:** `strict_types` is optional; weak and strict call-site
+    modes must be preserved across VM, native, callback, and cross-file boundaries.
+14. **Complete coverage:** Each PHP source file is atomic; partial protection
+    and source fallbacks are prohibited.
 
 ### Cross-cutting findings
 
@@ -40,18 +44,27 @@ It is an evidence-based pre-specification audit, not an implementation audit.
 - Phase 3 requires encryption to stay disabled unless an approved key-management ADR proves it safe.
 - No evidence is available to determine whether subsequent implementation phases can meet their acceptance criteria.
 - No ambiguity should be resolved by guessing; all unresolved items are recorded as proposed ADRs.
+- Weak-mode source files are valid without `declare(strict_types=1)`.
+- Updated TRD requirements prohibit mixed protected/unprotected output,
+  executable plaintext fallbacks, copied source bodies, and partial-file
+  publication.
 
 ## Existing implementation dependencies
 
-No implementation dependencies were found. The repository does not contain a
-dependency manifest.
+Compiler dependencies are present as build-only dependencies:
+`nikic/php-parser` and PHPUnit via Composer. Customer Runtime dependencies
+remain outside this repository and no implementation was added for the later
+Runtime or package phases.
 
 ## Conflicts and risks
 
-- **Critical:** Starting Phase 1 without the missing core specifications would create incompatible contracts.
-- **High:** Adding implementation without approved ADRs would risk changing the SPB format or VM semantics in future phases.
-- **High:** PHP behavior differs across versions in syntax, weak typing, fibers, enums, and engine internals; no host/target matrix is yet defined.
-- **Medium:** The lack of CI prevents repeatable verification of PHP 8.0 through 8.5.
+- **High:** Several ADRs remain proposed and must be approved before format or
+  VM implementation would depend on their decisions.
+- **High:** Weak/strict scalar behavior requires call-site and cross-file
+  semantics that are not implemented by the VM yet.
+- **Medium:** The PHP 8.0-8.5 matrix workflow exists but has not executed locally.
+- **Medium:** Atomic whole-file and bootstrap inspection tests are not complete
+  until package/build phases exist.
 
 ## Recommendation
 

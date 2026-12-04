@@ -14,6 +14,7 @@ final class Module extends IrNode
         public readonly ?string $namespace,
         public readonly array $imports,
         public readonly array $declarations,
+        public readonly string $typingMode = 'weak',
     ) {
         parent::__construct($range);
     }
@@ -23,6 +24,7 @@ final class Module extends IrNode
         return [
             'kind' => 'Module',
             'namespace' => $this->namespace,
+            'typingMode' => $this->typingMode,
             'imports' => array_map(static fn (ImportDeclaration $import): array => $import->toArray(), $this->imports),
             'declarations' => array_map(static fn (IrNode $node): array => $node->toArray(), $this->declarations),
         ];

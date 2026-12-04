@@ -36,8 +36,19 @@ final class AstToIrTransformer
         $namespace = null;
         $imports = [];
         $declarations = [];
+        $typingMode = 'weak';
 
         foreach ($ast as $node) {
+            if ($node instanceof Node\Stmt\Declare_) {
+                foreach ($node->declares as $declare) {
+                    if ($declare->key->toString() === 'strict_types'
+                        && $declare->value instanceof Node\Scalar\LNumber
+                        && $declare->value->value === 1) {
+                        $typingMode = 'strict';
+                    }
+                }
+                continue;
+            }
             if ($node instanceof Node\Stmt\Namespace_) {
                 $namespace = $node->name?->toString();
                 foreach ($node->stmts as $statement) {
@@ -76,7 +87,7 @@ final class AstToIrTransformer
         $range = count($ast) > 0
             ? SourceRange::fromNode($file, $ast[0])
             : new SourceRange(new SourceLocation($file, 1, 1), new SourceLocation($file, 1, 1));
-        $modules[] = new Module($range, $namespace, $imports, $declarations);
+        $modules[] = new Module($range, $namespace, $imports, $declarations, $typingMode);
 
         return new Program($range, $modules);
     }

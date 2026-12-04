@@ -103,4 +103,54 @@ PHP);
             self::assertSame('/broken.php', $exception->diagnostics[0]->file);
         }
     }
+
+    public function testParsesWeakTypingModeByDefault(): void
+    {
+        $program = (new Compiler())->compileSource('/weak.php', <<<'PHP'
+<?php
+function weakIdentity(int $value): int {
+    return $value;
+}
+PHP);
+
+        self::assertSame('weak', $program->modules[0]->typingMode);
+    }
+
+    public function testParsesStrictTypingModeDeclaration(): void
+    {
+        $program = (new Compiler())->compileSource('/strict.php', <<<'PHP'
+<?php
+declare(strict_types=1);
+function strictIdentity(int $value): int {
+    return $value;
+}
+PHP);
+
+        self::assertSame('strict', $program->modules[0]->typingMode);
+    }
+
+    public function testWeakAndStrictNativeCallDifferentialFixtures(): void
+    {
+        require_once __DIR__ . '/fixtures/weak-caller.php';
+        require_once __DIR__ . '/fixtures/strict-caller.php';
+
+        self::assertSame(42, weak_to_weak(42.9));
+        self::assertSame(42, weak_to_strict(42.9));
+        self::assertSame(42, strict_to_weak(42));
+        self::assertSame(42, strict_to_strict(42));
+
+        try {
+            strict_to_weak(42.9);
+            self::fail('Strict caller to weak callee should reject a fractional float.');
+        } catch (\TypeError) {
+            self::assertTrue(true);
+        }
+
+        try {
+            strict_to_strict(42.9);
+            self::fail('Strict caller to strict callee should reject a fractional float.');
+        } catch (\TypeError) {
+            self::assertTrue(true);
+        }
+    }
 }
