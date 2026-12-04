@@ -8,7 +8,7 @@ use Spp\Compiler\SourceRange;
 
 final class Variable extends IrNode
 {
-    public function __construct(SourceRange $range, public readonly string $name)
+    public function __construct(SourceRange $range, public string $name)
     {
         parent::__construct($range);
     }

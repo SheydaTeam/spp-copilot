@@ -7,8 +7,8 @@ namespace Spp\Compiler;
 final class SourceRange
 {
     public function __construct(
-        public readonly SourceLocation $start,
-        public readonly SourceLocation $end,
+        public SourceLocation $start,
+        public SourceLocation $end,
     ) {
     }
 

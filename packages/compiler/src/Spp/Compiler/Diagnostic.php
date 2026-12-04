@@ -7,14 +7,14 @@ namespace Spp\Compiler;
 final class Diagnostic
 {
     public function __construct(
-        public readonly string $code,
-        public readonly string $severity,
-        public readonly string $message,
-        public readonly string $file,
-        public readonly SourceRange $range,
-        public readonly string $featureId,
-        public readonly string $explanation,
-        public readonly ?string $suggestedCorrection = null,
+        public string $code,
+        public string $severity,
+        public string $message,
+        public string $file,
+        public SourceRange $range,
+        public string $featureId,
+        public string $explanation,
+        public ?string $suggestedCorrection = null,
     ) {
     }
 }

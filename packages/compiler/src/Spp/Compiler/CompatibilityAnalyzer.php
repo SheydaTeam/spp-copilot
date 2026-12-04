@@ -8,7 +8,7 @@ use PhpParser\Node;
 
 final class CompatibilityAnalyzer
 {
-    public function __construct(private readonly FeatureRegistry $features)
+    public function __construct(private FeatureRegistry $features)
     {
     }
 

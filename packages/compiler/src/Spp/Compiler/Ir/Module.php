@@ -11,10 +11,10 @@ final class Module extends IrNode
     /** @param list<ImportDeclaration> $imports @param list<IrNode> $declarations */
     public function __construct(
         SourceRange $range,
-        public readonly ?string $namespace,
-        public readonly array $imports,
-        public readonly array $declarations,
-        public readonly string $typingMode = 'weak',
+        public ?string $namespace,
+        public array $imports,
+        public array $declarations,
+        public string $typingMode = 'weak',
     ) {
         parent::__construct($range);
     }

@@ -10,9 +10,9 @@ final class ImportDeclaration extends IrNode
 {
     public function __construct(
         SourceRange $range,
-        public readonly string $kind,
-        public readonly string $name,
-        public readonly ?string $alias,
+        public string $kind,
+        public string $name,
+        public ?string $alias,
     ) {
         parent::__construct($range);
     }

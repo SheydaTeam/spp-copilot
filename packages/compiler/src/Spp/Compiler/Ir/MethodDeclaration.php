@@ -11,14 +11,14 @@ final class MethodDeclaration extends IrNode
     /** @param list<Parameter> $parameters @param list<IrNode> $body */
     public function __construct(
         SourceRange $range,
-        public readonly string $name,
-        public readonly array $parameters,
-        public readonly ?TypeDescriptor $returnType,
-        public readonly array $body,
-        public readonly string $visibility,
-        public readonly bool $static,
-        public readonly bool $abstract,
-        public readonly bool $final,
+        public string $name,
+        public array $parameters,
+        public ?TypeDescriptor $returnType,
+        public array $body,
+        public string $visibility,
+        public bool $static,
+        public bool $abstract,
+        public bool $final,
     ) {
         parent::__construct($range);
     }

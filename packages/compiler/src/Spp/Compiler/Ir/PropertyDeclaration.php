@@ -10,12 +10,12 @@ final class PropertyDeclaration extends IrNode
 {
     public function __construct(
         SourceRange $range,
-        public readonly string $name,
-        public readonly ?TypeDescriptor $type,
-        public readonly ?IrNode $defaultValue,
-        public readonly string $visibility,
-        public readonly bool $static,
-        public readonly bool $readonly,
+        public string $name,
+        public ?TypeDescriptor $type,
+        public ?IrNode $defaultValue,
+        public string $visibility,
+        public bool $static,
+        public bool $readonly,
     ) {
         parent::__construct($range);
     }

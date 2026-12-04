@@ -8,7 +8,7 @@ use Spp\Compiler\SourceRange;
 
 abstract class IrNode
 {
-    public function __construct(public readonly SourceRange $range)
+    public function __construct(public SourceRange $range)
     {
     }
 

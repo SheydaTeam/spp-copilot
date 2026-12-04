@@ -9,7 +9,7 @@ use Spp\Compiler\SourceRange;
 final class Program extends IrNode
 {
     /** @param list<Module> $modules */
-    public function __construct(SourceRange $range, public readonly array $modules)
+    public function __construct(SourceRange $range, public array $modules)
     {
         parent::__construct($range);
     }

@@ -8,7 +8,7 @@ use Spp\Compiler\SourceRange;
 
 final class Literal extends IrNode
 {
-    public function __construct(SourceRange $range, public readonly mixed $value)
+    public function __construct(SourceRange $range, public $value)
     {
         parent::__construct($range);
     }

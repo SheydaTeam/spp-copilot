@@ -7,9 +7,9 @@ namespace Spp\Compiler;
 final class SourceLocation
 {
     public function __construct(
-        public readonly string $file,
-        public readonly int $line,
-        public readonly int $column,
+        public string $file,
+        public int $line,
+        public int $column,
     ) {
     }
 }

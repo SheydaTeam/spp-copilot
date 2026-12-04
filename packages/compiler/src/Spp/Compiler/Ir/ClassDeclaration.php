@@ -11,12 +11,12 @@ final class ClassDeclaration extends IrNode
     /** @param list<IrNode> $members */
     public function __construct(
         SourceRange $range,
-        public readonly string $name,
-        public readonly ?string $extends,
-        public readonly array $interfaces,
-        public readonly array $members,
-        public readonly bool $abstract,
-        public readonly bool $final,
+        public string $name,
+        public ?string $extends,
+        public array $interfaces,
+        public array $members,
+        public bool $abstract,
+        public bool $final,
     ) {
         parent::__construct($range);
     }

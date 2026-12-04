@@ -9,7 +9,7 @@ use Spp\Compiler\SourceRange;
 final class TypeDescriptor extends IrNode
 {
     /** @param list<string> $names */
-    public function __construct(SourceRange $range, public readonly array $names, public readonly bool $nullable)
+    public function __construct(SourceRange $range, public array $names, public bool $nullable)
     {
         parent::__construct($range);
     }

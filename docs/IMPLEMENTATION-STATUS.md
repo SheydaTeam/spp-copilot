@@ -20,6 +20,8 @@ Status: **IN_PROGRESS**
 - Re-ran Phase 1 after the strict_typing policy update.
 - Added source-unit typing-mode classification for weak and strict PHP semantics.
 - Added weak/strict native PHP differential fixtures.
+- Removed PHP 8.1 `readonly` modifier syntax from compiler implementation after
+  PHP 8.0 CI exposed it as a parser incompatibility.
 
 ## Pending
 

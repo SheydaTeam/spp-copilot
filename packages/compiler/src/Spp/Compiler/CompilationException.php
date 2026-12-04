@@ -8,9 +8,12 @@ use RuntimeException;
 
 final class CompilationException extends RuntimeException
 {
+    public array $diagnostics;
+
     /** @param list<Diagnostic> $diagnostics */
-    public function __construct(public readonly array $diagnostics)
+    public function __construct(array $diagnostics)
     {
+        $this->diagnostics = $diagnostics;
         $message = count($diagnostics) === 1
             ? $diagnostics[0]->message
             : count($diagnostics) . ' compilation diagnostics';

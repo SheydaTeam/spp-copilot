@@ -174,7 +174,7 @@ final class AstToIrTransformer
         return $parameters;
     }
 
-    private function transformType(string $file, mixed $type): ?TypeDescriptor
+    private function transformType(string $file, $type): ?TypeDescriptor
     {
         if ($type instanceof Node\NullableType) {
             $inner = $type->type instanceof Node\Identifier

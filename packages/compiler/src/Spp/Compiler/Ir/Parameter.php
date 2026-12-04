@@ -10,11 +10,11 @@ final class Parameter extends IrNode
 {
     public function __construct(
         SourceRange $range,
-        public readonly string $name,
-        public readonly ?TypeDescriptor $type,
-        public readonly ?IrNode $defaultValue,
-        public readonly bool $byReference,
-        public readonly bool $variadic,
+        public string $name,
+        public ?TypeDescriptor $type,
+        public ?IrNode $defaultValue,
+        public bool $byReference,
+        public bool $variadic,
     ) {
         parent::__construct($range);
     }

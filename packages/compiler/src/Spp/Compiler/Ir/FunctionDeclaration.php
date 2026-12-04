@@ -11,10 +11,10 @@ final class FunctionDeclaration extends IrNode
     /** @param list<Parameter> $parameters @param list<IrNode> $body */
     public function __construct(
         SourceRange $range,
-        public readonly string $name,
-        public readonly array $parameters,
-        public readonly ?TypeDescriptor $returnType,
-        public readonly array $body,
+        public string $name,
+        public array $parameters,
+        public ?TypeDescriptor $returnType,
+        public array $body,
     ) {
         parent::__construct($range);
     }
