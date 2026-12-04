@@ -248,6 +248,11 @@ Requirements:
 - Any environment-specific configuration must be documented with placeholders.
 
 CI should run build, validation, signature verification, and relevant compatibility tests.
+The customer Runtime's Native Sodium preflight and direct native verification
+path must be tested separately from build-time signing. Composer may be used
+for build tooling, but no Sodium Compat package or Ed25519 implementation may
+be copied into the Runtime artifact. Runtime compatibility checks must verify
+Native Sodium in the actual target PHP SAPI.
 
 ## 10. Testing requirements
 

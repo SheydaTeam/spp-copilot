@@ -24,11 +24,15 @@ If any prerequisite is missing, stop and report it.
 
 -   PHP 8.0--8.5.
 -   Runtime source parses on PHP 8.0.
--   Pure PHP; no proprietary extension or binary loader.
+-   PHP Runtime/VM; native PHP Sodium is mandatory for cryptographic
+    verification. No proprietary extension or binary loader.
 -   No Composer or shell requirement on customer host.
 -   No `eval()` or generated PHP source execution.
 -   No license code.
 -   Package verification must finish before instruction execution.
+-   Native Sodium preflight must finish before package signature verification
+    or instruction execution. Failure is closed and no alternate verifier is
+    attempted.
 
 ## 3. Runtime architecture
 

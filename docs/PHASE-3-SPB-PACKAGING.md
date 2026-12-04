@@ -27,6 +27,9 @@ rotation remains unresolved, stop and request an approved ADR.
 -   Public verification keys distributed with trusted runtime
     configuration.
 -   No custom cryptography.
+-   Runtime signature verification uses native PHP Sodium only. The extension
+    must be loaded in the actual customer SAPI; no PHP-level or alternate
+    verification backend is permitted.
 -   No license data or license workflow in SPB.
 -   Signature is package integrity/authenticity, not authorization or
     licensing.
@@ -98,7 +101,8 @@ signature tests; - wrong key ID tests; - key rotation tests; - tampering
 tests for every signed field; - deterministic package build tests; -
 fuzz tests for reader and validator.
 
-Test on PHP 8.0--8.5 for runtime-side package reading and verification.
+Test on PHP 8.0--8.5 for runtime-side package reading, Native Sodium
+preflight and verification, and ADR-004 strict public-key validation.
 
 ## 8. Documentation
 

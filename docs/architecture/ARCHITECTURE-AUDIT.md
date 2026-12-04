@@ -23,7 +23,9 @@ It is an evidence-based pre-specification audit, not an implementation audit.
 
 1. **SPB header and directory:** No binary layout or section offsets exist.
 2. **Signing:** No canonical serialization or signature encoding exists.
-3. **Ed25519:** Provider choice and PHP 8.0 compatibility are unresolved.
+3. **Ed25519:** Native PHP Sodium is the maintainer-selected sole Runtime
+   provider. PHP 8.0-8.5 execution evidence, strict key validation, and
+   actual-SAPI deployment checks remain unresolved.
 4. **Key distribution:** Public-key update and rotation policy is unresolved.
 5. **Encryption:** MVP encryption and key delivery are unresolved and must remain disabled without an approved design.
 6. **PHP subset:** No semantic contract exists.
@@ -42,6 +44,8 @@ It is an evidence-based pre-specification audit, not an implementation audit.
 
 - The phase documents consistently prohibit `eval()`, generated PHP source execution, proprietary extensions, Composer requirements, and license workflows.
 - Phase 3 requires encryption to stay disabled unless an approved key-management ADR proves it safe.
+- Protected execution requires native PHP Sodium; no cryptographic fallback
+  is permitted. The actual website SAPI must be tested.
 - No evidence is available to determine whether subsequent implementation phases can meet their acceptance criteria.
 - No ambiguity should be resolved by guessing; all unresolved items are recorded as proposed ADRs.
 - Weak-mode source files are valid without `declare(strict_types=1)`.

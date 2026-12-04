@@ -13,9 +13,9 @@ or VM in this phase.
 ## 1. Mandatory constraints
 
 -   Customer PHP support: 8.0 through 8.5.
--   Runtime must be pure PHP and parse on PHP 8.0.
--   No proprietary PHP extension, binary loader, Composer, or shell
-    requirement on customer hosting.
+-   Runtime/VM are implemented in PHP and parse on PHP 8.0.
+-   Native PHP Sodium is required in the customer execution SAPI; no
+    proprietary extension, binary loader, Composer, or shell requirement.
 -   Protected logic executes locally.
 -   Compiler accepts only a documented PHP subset.
 -   VM executes proprietary SPB bytecode.
@@ -61,7 +61,8 @@ recommendation.
 ## 5. ADRs
 
 Create ADRs for unresolved decisions, including: 1. SPB binary header
-and section directory. 2. Canonical package signing. 3. Ed25519 provider
+and section directory. 2. Canonical package signing. 3. Native PHP Sodium
+provider and PHP 8.0-8.5 compatibility
 and PHP 8.0 compatibility. 4. Public-key distribution and rotation. 5.
 Encryption in MVP and key-management decision. 6. PHP subset and
 semantic contracts. 7. Native import descriptors and symbol resolution.

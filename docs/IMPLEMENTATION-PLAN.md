@@ -16,15 +16,21 @@ product code.
 
 The first milestone is not "encrypt PHP files." It is proving that a
 small, precisely specified PHP subset can be compiled into SPB bytecode
-and executed correctly through a PHP-only runtime on PHP 8.0--8.5.
+and executed correctly through the PHP Runtime and mandatory Native Sodium
+on PHP 8.0--8.5.
 
 ## 2. Fixed decisions
 
 -   Project name: Sheyda PHP Protector (SPP).
--   Runtime language: pure PHP.
+-   Runtime and VM are written in PHP; the native PHP Sodium extension is
+    mandatory for protected execution.
 -   Customer PHP support: 8.0, 8.1, 8.2, 8.3, 8.4, 8.5.
 -   No SPP-specific extension or binary loader.
+-   Native PHP `sodium` extension required in the customer Runtime's actual
+    execution SAPI; libsodium >=1.0.18.
 -   No Composer or shell requirement on customer hosting.
+-   No PHP-level, OpenSSL, WordPress compatibility, FFI, or custom
+    cryptographic fallback.
 -   Executable format: SPB.
 -   Runtime: custom bytecode interpreter written in PHP.
 -   Licensing: use راست‌چین's existing licensing integration; do not
@@ -175,7 +181,8 @@ keep payload encryption out of MVP.
     serialization.
 -   Implement section digests using SHA-256.
 -   Implement Ed25519 signing in release tooling and verification in
-    runtime.
+    Runtime using the direct native PHP Sodium API only. Require the Native
+    Sodium preflight before verification; do not implement a fallback.
 -   Add key IDs and documented public-key rotation.
 -   Implement package inspector and malformed-package tests.
 -   Fuzz the parser and validator.
@@ -188,7 +195,7 @@ keep payload encryption out of MVP.
 -   Private signing keys never appear in source repositories or customer
     packages.
 
-## 8. Phase 4 --- PHP-only runtime and VM
+## 8. Phase 4 --- PHP Runtime and VM
 
 ### Tasks
 
@@ -207,7 +214,8 @@ keep payload encryption out of MVP.
 -   Runtime source parses on PHP 8.0.
 -   Full runtime suite passes on all six PHP versions.
 -   No `eval()` or generated-source execution.
--   No SPP-specific extension or binary loader is needed.
+-   No SPP-specific extension or binary loader is needed; native PHP Sodium
+    is required for protected execution.
 
 ## 9. Phase 5 --- Native PHP and WordPress bridge
 
@@ -292,8 +300,9 @@ The same PoC must run on PHP 8.0, 8.1, 8.2, 8.3, 8.4, and 8.5.
 Use the following prompt as the initial instruction for an
 implementation agent:
 
-> You are implementing Sheyda PHP Protector (SPP), a PHP-only bytecode
-> compiler and runtime for protecting WordPress product code.
+> You are implementing Sheyda PHP Protector (SPP), a PHP bytecode compiler
+> and Runtime for protecting WordPress product code. The Runtime requires
+> the native PHP Sodium extension for cryptographic operations.
 >
 > Treat `TRD.md`, `BYTECODE-SPEC.md`, `RUNTIME-SPEC.md`, and this
 > implementation plan as the project requirements. Read all documents
@@ -302,9 +311,12 @@ implementation agent:
 > than silently choosing behavior.
 >
 > Fixed constraints: - Customer runtime must support PHP 8.0 through PHP
-> 8.5. - Runtime must be pure PHP and parse on PHP 8.0. - No proprietary
-> extension, binary loader, Composer, or shell may be required on
-> customer hosting. - Compile only a documented PHP subset. Reject
+> 8.5. - Runtime and VM are PHP and parse on PHP 8.0; the native PHP Sodium
+> extension (libsodium >=1.0.18) is mandatory in the actual customer SAPI.
+> - No proprietary extension, binary loader, Composer, or shell may be
+> required on customer hosting. - No Sodium Compat, Pure-PHP, WordPress
+> compatibility, OpenSSL, FFI, or custom cryptographic fallback is permitted.
+> - Compile only a documented PHP subset. Reject
 > unsupported syntax and semantics. - Use a real PHP parser; never parse
 > PHP with regular expressions. - Execute SPB bytecode through a custom
 > PHP interpreter. - Never use `eval()` or generated PHP source as the

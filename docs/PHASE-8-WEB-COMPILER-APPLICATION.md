@@ -403,7 +403,14 @@ Clearly state that the PHP bootstrap requires its matching SPB and product Runti
 
 Explain that multiple PHP inputs are compiled independently and that unsupported cross-file dependencies will be rejected.
 
-If the end user does not need to install Composer, extensions, or a separate Runtime manually, state this accurately and explain how the Runtime files are supplied.
+The application supplies the Runtime files and does not require the customer
+to install Composer or a proprietary extension. It must clearly state that
+the customer's website PHP SAPI must have the native PHP Sodium extension
+enabled, with libsodium >=1.0.18. CLI status alone does not prove availability
+in PHP-FPM or Apache. The application or installed Runtime must provide an
+actionable failure diagnostic; customers whose host does not provide Sodium
+must ask their hosting provider to enable it or use a compatible environment.
+Do not promise that shared hosting providers support this requirement.
 
 ## 13. Additional documentation
 

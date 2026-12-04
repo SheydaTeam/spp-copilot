@@ -9,7 +9,8 @@
 | IR | Stable node contract; deterministic serialization; invalid IR rejection |
 | Bytecode | Opcode coverage, labels, stack effects, verifier, disassembler |
 | Package | Header, directory, bounds, digest, signature, format/Runtime compatibility |
-| Signature | Tampering, wrong key, malformed signature, canonical signing |
+| Signature | Native Sodium tampering, wrong key, malformed signature, canonical signing |
+| Native Sodium preflight | Extension identity, SAPI availability, required APIs/constants, minimum libsodium version, fail-closed behavior |
 | VM | Dispatch, calls, objects, exceptions, state isolation, resource limits |
 | PHP semantics | coercion, precedence, arrays, closures, exceptions, visibility |
 | Native bridge | allowlist, descriptor identity, return values, callback lifecycle |
@@ -38,6 +39,10 @@ tested compatibility. Until environments and CI exist, mark versions
 - No test may use `eval()` or execute generated PHP source.
 - Every malformed input must be rejected before VM execution.
 - Private signing material must never be included in build artifacts.
+- All Runtime Ed25519 verification uses the native PHP Sodium extension; no
+  PHP-level, OpenSSL, WordPress compatibility, FFI, or custom fallback exists.
+- Strict trust-key validation is performed separately from detached signature
+  verification and must use the exact Native Sodium path in ADR-003.
 - Request-scoped state must not leak between VM executions.
 - Native imports must be allowlisted.
 - Tests must use real source fixtures and inspect actual package bytes.
@@ -54,6 +59,81 @@ tested compatibility. Until environments and CI exist, mark versions
 8. WordPress action/filter and callback removal.
 9. Corrupted and modified SPB.
 10. Missing Runtime and missing package.
+
+## Native Sodium compatibility and preflight
+
+The customer Runtime requires the PHP `sodium` extension in the actual SAPI
+that executes protected product code. Record results independently for PHP
+8.0, 8.1, 8.2, 8.3, 8.4, and 8.5. For every version/SAPI combination, verify:
+
+- `extension_loaded('sodium') === true`;
+- `sodium_crypto_sign_verify_detached` and
+  `sodium_crypto_sign_ed25519_pk_to_curve25519` exist, are internal, and
+  `ReflectionFunction::getExtensionName()` returns `sodium`;
+- `SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES === 32`,
+  `SODIUM_CRYPTO_SIGN_BYTES === 64`, and `SODIUM_LIBRARY_VERSION >= 1.0.18`;
+- RFC 8032 known-answer verification succeeds; altered message and altered
+  signature fail; wrong signature/public-key lengths and malformed inputs
+  fail through the controlled diagnostic path;
+- all ADR-004 valid and invalid public-key vectors pass through the exact
+  native key-validation path; and
+- the Runtime reaches the direct native verifier call with arguments in the
+  order signature, message, public key.
+
+The PHP extension does not expose
+`sodium_crypto_core_ed25519_is_valid_point()` in PHP 8.0-8.5 source. The
+candidate validation API is
+`sodium_crypto_sign_ed25519_pk_to_curve25519()`, but its PHP documentation
+describes conversion rather than strict validation. Its use is not approved
+as satisfying ADR-004 until source review and exact-vector execution establish
+canonical encoding, decoding, identity/small-order rejection, and
+prime-order-subgroup membership on every supported native build. No PHP
+validator may emulate an unavailable C API.
+
+The repository's `tests/native-sodium` suite exercises the native conversion
+and detached-verification APIs without adding Runtime code. On the available
+PHP 8.5.13 CLI/libsodium 1.0.18 build, its listed public-key vectors pass,
+but that single result does not complete the PHP compatibility matrix or
+prove PHP-FPM/Apache availability. The PHP 8.0-8.5 Native Sodium workflow is
+defined in `.github/workflows/native-sodium-evidence.yml` and remains
+unexecuted. The actual website/installer SAPI must be checked separately.
+See `NATIVE-SODIUM-VALIDATION-EVIDENCE.md` for current per-version statuses
+and limitations.
+
+Preflight regression cases must prove:
+
+1. Native Sodium present and operational is accepted.
+2. Native Sodium absent is rejected.
+3. Native Sodium absent while WordPress Sodium compatibility functions or
+   classes are available is rejected without invoking those functions.
+4. Userland functions with Sodium-like names never satisfy native-origin
+   checks.
+5. Native extension present but a required function or constant unavailable
+   fails in a controlled manner.
+6. Every preflight failure occurs before package bytecode execution and
+   reports `SPP-RT-CRYPTO-NATIVE-SODIUM-REQUIRED`.
+
+The missing-extension and userland-shim subprocess case is a test-harness
+simulation only. It is not evidence that production Runtime preflight or
+bytecode gating exists; neither is implemented or authorized.
+
+WordPress-specific cases include native Sodium enabled, WordPress
+compatibility code loaded with native Sodium absent, multiple protected
+products sharing Native Sodium, repeated Runtime initialization, and
+operation without a dependency on WordPress's internal compatibility package.
+No WordPress installation or actual WordPress compatibility implementation
+has been exercised by the current evidence suite. Do not claim WordPress
+interoperability until these integration cases run in a supported WordPress
+environment.
+
+## Native verification performance
+
+Measure one signature and 1, 5, 10, and 20 separate protected packages using
+the exact maximum ADR-002 canonical transcript (2,123 bytes). Record cold
+and warm requests if a verification cache is later approved. Include PHP,
+SAPI, libsodium, host, timing, repetitions, and memory method. Do not retain
+Pure-PHP fallback benchmarks as current requirements. A cache may not replace
+key validation, package digest checks, or signature verification.
 
 ## Minimum evidence
 

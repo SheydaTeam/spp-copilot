@@ -2,15 +2,17 @@
 
 **Status:** Revised MVP draft\
 **Runtime target:** PHP 8.0--8.5\
-**Implementation:** Pure PHP\
+**Implementation:** PHP Runtime/VM with mandatory native PHP Sodium\
 **Licensing:** Not part of this runtime; راست‌چین integration remains
 external
 
 ## 1. Purpose
 
 The SPP Runtime loads and executes signed SPB bytecode packages on
-customer WordPress hosting. It must not require a proprietary PHP
-extension, binary loader, Composer, or shell access.
+customer WordPress hosting. The Runtime and VM are implemented in PHP,
+but protected execution requires the native PHP `sodium` extension. SPP
+does not require a proprietary extension, binary loader, Composer, or
+shell access.
 
 The runtime protects code by executing bytecode rather than distributed
 original PHP source. It is not a sandbox and cannot prevent a host
@@ -23,13 +25,17 @@ administrator from patching or instrumenting the runtime.
 -   CI must run the full runtime suite on PHP 8.0, 8.1, 8.2, 8.3, 8.4,
     and 8.5.
 -   Runtime source must parse and execute on PHP 8.0.
--   Use no PHP API introduced after 8.0 unless capability-checked with a
-    tested fallback.
--   No SPP-specific extension is mandatory.
--   Standard PHP facilities required by the selected crypto provider
-    must be documented. If the chosen provider needs an unavailable
-    capability, verification must fail clearly rather than silently
-    downgrade.
+-   The native PHP `sodium` extension is mandatory in the actual SAPI
+    executing protected products. It may be compiled into PHP or loaded
+    as a shared extension.
+-   No SPP-specific or proprietary extension is required; the standard
+    PHP Sodium extension is required.
+-   No Composer or shell is required on customer hosting.
+-   Protected execution fails closed if Native Sodium is absent, its
+    required APIs/constants are unavailable, its functions are not native
+    to extension `sodium`, or linked libsodium is below 1.0.18.
+-   No Pure-PHP, WordPress compatibility, OpenSSL, FFI, or other
+    cryptographic fallback is permitted.
 
 ## Scalar typing compatibility
 
@@ -58,10 +64,9 @@ sheyda-protector/
     Manifest.php
     Section.php
   Crypto/
-    CryptoProviderInterface.php
+    NativeSodiumPreflight.php
     Ed25519Verifier.php
     Sha256.php
-    AesGcmProvider.php        # optional, only after key-management approval
   VM/
     VirtualMachine.php
     ExecutionContext.php
@@ -96,14 +101,23 @@ Runtime initialization must be idempotent within a PHP request.
 
 ## 5. Package verification pipeline
 
-Required order: 1. Read bounded header. 2. Validate magic, format
-version, header length, and flags. 3. Validate section directory bounds
-and section count. 4. Validate product/runtime/PHP compatibility
-metadata. 5. Calculate section digests. 6. Verify Ed25519 signature over
-the canonical representation. 7. Validate section structure, symbol
-indexes, instruction boundaries, and branch targets. 8. Decrypt sections
-only if encryption is enabled and the approved key strategy is
-available. 9. Create execution context and run the selected entry point.
+Required order:
+
+1. Run the mandatory Native Sodium preflight before package verification.
+2. Read the bounded header.
+3. Validate magic, format version, header length, and flags.
+4. Validate section-directory bounds and section count.
+5. Validate package metadata using bounded parsing.
+6. Validate all package structure, including zero padding, before any
+   bytecode execution.
+7. Calculate section digests.
+8. Validate the selected trust-ring key using the Native Sodium
+   public-key validation path required by ADR-004.
+9. Verify the Ed25519 signature using the direct native PHP call
+   `sodium_crypto_sign_verify_detached($signature, $message, $publicKey)`.
+10. Validate section structure, symbol indexes, instruction boundaries,
+    and branch targets.
+11. Create the execution context and run the selected entry point.
 
 Never execute partially verified bytecode. Never trust unverified
 metadata to allocate unbounded memory or choose arbitrary files.
@@ -111,19 +125,58 @@ metadata to allocate unbounded memory or choose arbitrary files.
 ## 6. Cryptography
 
 The runtime verifies package authenticity with Ed25519 and content
-digests with SHA-256.
+digests with SHA-256. Native PHP Sodium is the only permitted Runtime
+verification backend. Call:
 
-Crypto implementation policy: - use a maintained, reviewed
-implementation; - do not implement Ed25519 or AES-GCM from scratch; -
-document provider requirements and test vectors; - support the full PHP
-8.0--8.5 matrix; - fail closed if verification cannot be completed; -
-never silently skip signature verification.
+```php
+sodium_crypto_sign_verify_detached($signature, $message, $publicKey)
+```
 
-Encryption is optional. Since the runtime executes locally, any key
+with signature, exact message, and raw public key in that order. Apply the
+same native verification API to package signatures, Runtime release
+manifests, release-key transitions, offline recovery authorization, and
+offline Runtime updates. Do not wrap provider selection behind a
+multi-backend interface.
+
+The mandatory preflight must check `extension_loaded('sodium')`, required
+native functions and their `ReflectionFunction` extension origin, key and
+signature size constants (32 and 64 bytes), and
+`SODIUM_LIBRARY_VERSION >= 1.0.18`. It must also run the specified native
+known-answer self-test. A `function_exists()` check alone is not sufficient.
+The preflight runs in the actual website SAPI before signature verification
+or bytecode execution. The standard diagnostic is
+`SPP-RT-CRYPTO-NATIVE-SODIUM-REQUIRED`.
+
+PHP's `sodium_crypto_sign_verify_detached()` does not by itself prove that
+a trust-ring key satisfies ADR-004's strict encoding and prime-order subgroup
+requirements. Before a trust key is admitted or used, call the native
+`sodium_crypto_sign_ed25519_pk_to_curve25519($publicKey)` validation path,
+discard its conversion output, and reject on failure. This is permitted only
+with libsodium >=1.0.18. The earlier 1.0.16 subgroup helper did not
+distinguish the identity from an order-2 result. The conversion API does not
+call an explicit canonical-encoding predicate, so every ADR-004 and boundary
+vector must pass on the actual Native PHP path before acceptance. Do not add a
+custom point decoder or infer key validity from a successful signature.
+
+This conversion route remains an unverified candidate, not an accepted
+production implementation: the PHP extension does not expose
+`sodium_crypto_core_ed25519_is_valid_point()`, and the Native Sodium
+PHP 8.0-8.5 workflow and actual customer-SAPI matrix have not run. Local
+PHP 8.5 CLI vector results do not prove PHP-FPM, Apache, or WordPress
+interoperability. Phase 3 remains blocked until the strict contract is
+independently evidenced and the ADRs are explicitly approved.
+
+Native Sodium may be compiled into PHP or loaded as a shared extension. A
+hosting provider may omit or disable it; in that case SPP must fail closed
+with a controlled diagnostic rather than an undefined-function fatal or an
+alternate implementation. The runtime environment requirement and source
+evidence are detailed in ADR-003.
+
+Encryption is disabled for MVP. Since the runtime executes locally, any key
 available to it can potentially be recovered by a sufficiently capable
 host administrator. Do not ship a universal secret and claim strong
-confidentiality. AES-256-GCM must remain disabled in production until a
-separate key-management ADR establishes a defensible provisioning model.
+confidentiality. Do not implement or enable AES-256-GCM unless a separate
+key-management decision explicitly approves a defensible provisioning model.
 
 ## 7. Virtual Machine
 
@@ -212,6 +265,12 @@ If a specific PHP minor version is temporarily unsupported, the product
 metadata and documentation must say so explicitly. Do not advertise
 8.0--8.5 until all six versions pass.
 
+For each version, Native Sodium compatibility evidence is independently
+required: extension loaded in the actual target SAPI, native API origins,
+libsodium version >=1.0.18, detached verification vectors, ADR-004 strict
+public-key vectors, and exact Runtime call-path tests. See
+`architecture/ADR/ADR-003-ED25519-PROVIDER.md`.
+
 ## 11. Diagnostics
 
 Diagnostics may include: - SPP runtime version; - SPB format version; -
@@ -241,7 +300,9 @@ encryption keys, decrypted payloads, or sensitive customer data.
   Malformed SPB                   Reject before execution
   Unsupported opcode              Reject package
   PHP version mismatch            Clear compatibility error
-  Missing crypto provider         Fail closed for required verification
+  Missing/invalid Native Sodium   Fail closed before package verification or
+                                  bytecode execution; report
+                                  SPP-RT-CRYPTO-NATIVE-SODIUM-REQUIRED
   Missing native symbol           Deterministic bridge exception
   VM resource limit exceeded      Stop execution with stable error
   Unsupported language semantic   Build-time rejection preferred
@@ -254,7 +315,10 @@ documented API/SDK.
 ## 14. Runtime acceptance criteria
 
 -   Runtime executes on PHP 8.0--8.5.
+-   Native PHP Sodium is available and passes its preflight in the actual
+    product SAPI on PHP 8.0--8.5.
 -   No proprietary extension or binary loader is required.
+-   No Composer or shell is required on the customer server.
 -   SPB signature and bounds are verified before execution.
 -   No `eval()`-based execution exists.
 -   All implemented instructions have unit tests.

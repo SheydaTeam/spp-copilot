@@ -55,9 +55,12 @@ where applicable.
 
 ## 4. Cryptographic review
 
-Verify: - no custom cryptographic algorithm exists; - Ed25519 provider
-is maintained and compatible with PHP 8.0--8.5; - signature verification
-cannot be bypassed by normal malformed input; - private signing keys are
+Verify: - no custom cryptographic algorithm exists; - the native PHP Sodium
+extension and libsodium >=1.0.18 are available in the actual PHP 8.0--8.5
+Runtime SAPI; - only `sodium_crypto_sign_verify_detached()` performs
+signature verification; - the ADR-004 native key-validation path rejects all
+strict-validation negative vectors; - signature verification cannot be
+bypassed by normal malformed input; - private signing keys are
 absent from source and customer artifacts; - key IDs and rotation
 behavior are documented; - canonical signing bytes are stable; - failure
 is closed, not silently downgraded.

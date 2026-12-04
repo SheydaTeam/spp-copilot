@@ -28,7 +28,7 @@ implementations must not guess.
 
 ## 3. SPB outer container
 
-The approved SPB 1.0 wire contract is [ADR 001](architecture/ADR/ADR-001-spb-container.md#container-profile). It stores the signature in the final `SIGN` section. The table below describes the conceptual fields.
+The accepted SPB 1.0 outer-container contract is [ADR-001](architecture/ADR/ADR-001-SPB-HEADER.md). It stores the signature in the final `SIGN` section. The table below is conceptual and must be reconciled with the accepted ADR before implementation.
 
 Conceptual header fields:
 
@@ -112,11 +112,16 @@ The bytecode representation must preserve PHP scalar typing semantics without re
 
 ## 5. Package metadata
 
-`META` must define: - product identifier and package identifier; - SPP
-bytecode format version; - minimum and maximum compatible SPP runtime
-versions; - minimum and maximum compatible PHP versions; - compiler
-version and build identifier; - feature flags required by the package; -
-section directory/profile metadata.
+`META` must define the product and package identifiers, SPB format and
+bytecode profile versions, minimum and maximum compatible SPP runtime and PHP
+versions, compiler version and build identifier, and required feature
+identifiers. The revised proposed wire encoding is documented in
+`architecture/ADR/ADR-014-SPB-META-SCHEMA.md`; it is not frozen pending final
+approval.
+
+The section directory remains in the outer SPB container; it is not duplicated
+in `META`. The bytecode profile version identifies the profile used to
+interpret section payloads. Encryption metadata is not defined for the MVP.
 
 For the initial product line, PHP compatibility may be declared as `8.0`
 through `8.5`. The runtime must reject a package if the active PHP
@@ -126,18 +131,18 @@ No licensing information belongs in this metadata.
 
 ## 6. Canonical signing and integrity
 
-The signature covers: - interpretation-relevant header fields; - section
-directory; - digest of every stored section; - product/package
-identifiers; - runtime and PHP compatibility constraints; - encryption
-metadata, when present.
+The accepted canonical transcript in
+`architecture/ADR/ADR-002-CANONICAL-SIGNING.md` covers the exact header and
+every directory entry, the SHA-256 digest of every non-`SIGN` section, and the
+algorithm/key-ID prefix of `SIGN`. The 64-byte signature is excluded; the
+`SIGN` section itself has no digest. Metadata is covered through its section
+digest. ADR-002 is Accepted; package implementation remains gated on ADR-003,
+ADR-004, ADR-014, all other required dependent format decisions, and explicit
+implementation authorization.
 
-The signature field itself is excluded from the signed message. The
-serialization must have one canonical representation.
-
-Recommended process: 1. Serialize header and directory canonically. 2.
-Compute SHA-256 for each stored section. 3. Build the canonical signing
-message. 4. Sign using Ed25519. 5. Verify the signature before trusting
-section contents.
+The serialization must have one canonical representation. The runtime
+validates all package structure, including zero padding, and verifies the
+signature before any bytecode execution.
 
 The signing private key remains in release infrastructure. Runtime
 contains only trusted public keys and key identifiers. Key rotation must
@@ -145,12 +150,13 @@ be specified separately.
 
 ## 7. Encryption envelope
 
-Encryption is optional and is not the foundation of code protection.
+Encryption is disabled for MVP. SPB 1.0 must not contain encrypted sections
+or encryption metadata.
 
-If encrypted sections are enabled, metadata must include: - algorithm
-identifier; - key identifier; - nonce; - ciphertext length; -
-authentication tag according to the crypto provider's defined
-representation.
+Do not add an encryption envelope unless a separate key-management decision
+explicitly approves it. Any future format must specify an algorithm
+identifier, key identifier, nonce, ciphertext length, and authentication
+tag according to the approved provider's representation.
 
 Use AES-256-GCM only through a reviewed implementation and with unique
 nonces per key. Do not design a custom cipher.

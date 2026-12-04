@@ -5,8 +5,8 @@
 **Document status:** Revised architecture baseline\
 **Specification version:** 1.1\
 **Runtime target:** PHP 8.0--8.5\
-**Execution model:** Pure PHP runtime; no proprietary extension, binary
-loader, or shell access\
+**Execution model:** PHP Runtime and VM; native PHP Sodium extension
+required; no proprietary extension, binary loader, or shell access\
 **Licensing:** Externalized to راست‌چین (RTL-Theme); SPP does not
 implement license validation
 
@@ -63,9 +63,10 @@ details.
   Maximum supported customer PHP      PHP 8.5
   version                             
 
-  Runtime implementation              Pure PHP
+  Runtime implementation              PHP Runtime and VM; Native Sodium
+  required for cryptography
 
-  Required PHP extension              No SPP-specific extension
+  Required PHP extension              Native PHP `sodium` extension
 
   Required binary loader              No
 
@@ -154,18 +155,32 @@ The implementation must treat typing mode as a PHP semantic property, not as a s
 -   PHP 8.0 through PHP 8.5.
 -   Standard WordPress-compatible web server and PHP SAPI.
 -   No proprietary PHP extension or binary loader.
+-   The native PHP `sodium` extension is mandatory for protected execution.
+    It must be loaded in the actual website SAPI (PHP-FPM, Apache module, or
+    the configured web SAPI); a CLI check alone is not sufficient.
+-   The linked libsodium version must be 1.0.18 or later and expose the
+    required native Ed25519 APIs.
 -   No Composer or shell requirement.
 -   Runtime files are shipped with the protected product.
 -   Writable storage is not required for licensing by SPP. Any cache
     must be optional, bounded, and used only for runtime performance.
 -   Outbound HTTPS is not required for SPP code execution.
 
+The extension requirement applies to the actual PHP SAPI serving the
+WordPress site. CLI and PHP-FPM/Apache configurations can load different
+extensions, so a CLI check is not sufficient proof for a website. The product
+Runtime's preflight is authoritative for protected execution. Customers whose
+host does not provide Native Sodium must ask the provider to enable it for the
+site or move the product to a compatible environment; SPP does not promise
+that shared hosting providers support it.
+
 ### 5.3 Runtime compatibility policy
 
-The runtime source must be syntactically valid on PHP 8.0. It may use
-only APIs available in PHP 8.0 unless a feature is guarded by a reliable
-capability check and has a fallback. CI must execute the complete
-runtime test suite on PHP 8.0--8.5.
+The Runtime source must be syntactically valid on PHP 8.0. It may use
+only PHP APIs available in PHP 8.0, plus the required native Sodium
+extension APIs documented by ADR-003. Cryptographic operations must not
+have a fallback. CI must execute the complete Runtime and Native Sodium
+compatibility suites on PHP 8.0--8.5.
 
 The compiler may understand newer syntax only when it can lower that
 syntax into semantics supported by the runtime. The compiler must reject
@@ -215,9 +230,8 @@ Do not assume the customer host is trusted.
 
 SPP provides: - source transformation into non-source bytecode; - signed
 package integrity and publisher authenticity; - bounded package parsing
-and strict rejection of malformed input; - optional payload encryption
-as defense-in-depth; - reduced exposure of source-level names and
-structure, according to compiler policy.
+and strict rejection of malformed input; - reduced exposure of source-level
+names and structure, according to compiler policy.
 
 SPP cannot guarantee: - secrecy from an administrator with full control
 of the host; - prevention of runtime patching; - prevention of all
@@ -229,7 +243,20 @@ after a package has been legitimately delivered.
 
 -   SHA-256 for content digests.
 -   Ed25519 for package signatures.
--   AES-256-GCM only if a reviewed key-management design is approved.
+-   The only Runtime Ed25519 verification backend is the native PHP
+    `sodium_crypto_sign_verify_detached()` API. Native Sodium is mandatory;
+    no Composer package, Sodium Compat, Pure-PHP, WordPress compatibility,
+    OpenSSL, FFI, or custom cryptographic fallback is permitted.
+-   Before package verification or bytecode execution, Runtime must confirm
+    `extension_loaded('sodium')`, required native function origins and
+    constants, and libsodium >=1.0.18, then run its Native Sodium
+    self-test. A userland function with a Sodium-like name is not sufficient.
+-   Runtime release-manifest, release-key transition, recovery-key, and
+    offline-update signatures use the same direct native API.
+-   ADR-004's strict Ed25519 public-key validation contract remains
+    mandatory and is validated separately from signature verification.
+-   Encryption is disabled for MVP. AES-256-GCM must not be implemented or
+    enabled without a separate approved key-management decision.
 -   Never invent cryptographic algorithms.
 -   Signing and encryption keys are separate.
 -   The private signing key must never be shipped.
@@ -269,6 +296,13 @@ integrations.
 A passing simple hook test is not sufficient evidence of full WordPress
 compatibility.
 
+WordPress may load its bundled Sodium compatibility layer when the native
+extension is absent. SPP must still require `extension_loaded('sodium')` and
+confirm the required functions are internal functions from that extension.
+WordPress userland compatibility functions/classes do not satisfy the
+requirement and must not be called by SPP. When Native Sodium is loaded, SPP
+calls the native PHP API directly.
+
 ## 10. Performance and operational requirements
 
 -   Runtime must avoid parsing PHP source at customer request time.
@@ -286,13 +320,18 @@ compatibility.
 ## 11. Failure behavior
 
 -   Invalid signature or digest: reject package execution.
+-   Missing, disabled, non-native, or insufficient-version PHP Sodium:
+    reject protected execution before package verification or bytecode
+    execution with diagnostic
+    `SPP-RT-CRYPTO-NATIVE-SODIUM-REQUIRED`. No fallback is attempted.
 -   Unsupported SPB format: report a compatibility error.
 -   Malformed or out-of-bounds section: reject before execution.
 -   Unsupported bytecode opcode: reject package.
 -   PHP version outside manifest range: report a clear compatibility
     error.
--   Missing required crypto capability: fail closed for the affected
-    verification/encryption operation.
+-   Missing, disabled, or non-native Sodium: fail protected execution
+    before package verification or bytecode execution, report
+    `SPP-RT-CRYPTO-NATIVE-SODIUM-REQUIRED`, and do not try a fallback.
 -   VM/native bridge failure: map to a deterministic protected-runtime
     exception without exposing source.
 -   راست‌چین license failure: handled by the product's official راست‌چین
@@ -303,8 +342,9 @@ compatibility.
 MVP is complete only when: - a documented PHP subset compiles and
 executes correctly; - unsupported syntax is rejected with useful
 diagnostics; - package tampering is detected before execution; - runtime
-passes the PHP 8.0--8.5 test matrix; - no SPP-specific extension, binary
-loader, Composer, or shell is required on customer hosting; - WordPress
+and native Sodium pass the PHP 8.0--8.5 test matrix; - no SPP-specific
+extension, binary loader, Composer, or shell is required on customer hosting;
+the Native PHP Sodium extension is available in the website SAPI; - WordPress
 hook/callback integration passes automated tests; - representative real
 plugin classes run correctly; - performance is measured against native
 PHP; - threat model and known limitations are documented; - no SPP

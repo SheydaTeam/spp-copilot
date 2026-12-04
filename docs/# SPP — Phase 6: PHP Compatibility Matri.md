@@ -68,7 +68,8 @@ Verify that it:
 6. Fails when a required test fails.
 7. Does not silently skip required versions.
 8. Uses reproducible dependency installation.
-9. Does not require Composer or native crypto extensions on the customer Runtime environment.
+9. Does not require Composer on the customer Runtime; the Native PHP Sodium
+   extension is mandatory in the target website SAPI.
 
 Run the workflow using the repository's supported local or CI procedure.
 
@@ -168,7 +169,8 @@ Do not:
 - mock away actual compatibility requirements;
 - change the required PHP range;
 - introduce Composer requirements on customer servers;
-- add native extension requirements;
+- add proprietary or SPP-specific extension requirements. Native PHP Sodium
+  remains required by the accepted Runtime provider direction.
 - introduce `eval()`;
 - embed private signing keys in Runtime;
 - bypass package verification;
@@ -182,8 +184,10 @@ Confirm that the product Runtime bundle:
 
 - contains all required customer-side dependencies;
 - does not require Composer on the customer's server;
+- requires Native PHP Sodium in the actual SAPI used by the protected product;
 - does not require shell access;
-- does not require custom native extensions;
+- does not require custom native extensions; the standard PHP Sodium
+  extension is mandatory;
 - contains no private signing key;
 - can verify the generated SPB packages;
 - can execute protected modules on PHP 8.0–8.5.
@@ -232,7 +236,8 @@ Phase 6 can be marked `READY` only if:
 2. Runtime tests pass on PHP 8.0–8.5.
 3. Generated Bootstrap files work on PHP 8.0–8.5.
 4. Real SPB packages are loaded and verified on PHP 8.0–8.5.
-5. No customer Runtime dependency requires Composer or a custom native extension.
+5. No customer Runtime dependency requires Composer or a custom extension;
+   native PHP Sodium is required and must be validated in the target SAPI.
 6. Package verification occurs before execution.
 7. No private signing key is present in customer Runtime artifacts.
 8. All failures have been fixed or explicitly classified as blocking.
