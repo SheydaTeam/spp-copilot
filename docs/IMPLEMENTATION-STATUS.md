@@ -4,7 +4,7 @@
 
 **Phase 1 — PHP Subset Analyzer & Compiler Foundation**
 
-Status: **IN_PROGRESS**
+Status: **READY_FOR_APPROVAL**
 
 ## Completed
 
@@ -22,10 +22,12 @@ Status: **IN_PROGRESS**
 - Added weak/strict native PHP differential fixtures.
 - Removed PHP 8.1 `readonly` modifier syntax from compiler implementation after
   PHP 8.0 CI exposed it as a parser incompatibility.
+- GitHub Actions compiler matrix run `47345448237` passed PHP 8.0, 8.1, 8.2,
+  8.3, 8.4, and 8.5.
 
 ## Pending
 
-- Run the CI matrix on PHP 8.0, 8.1, 8.2, 8.3, 8.4, and 8.5.
+- CI matrix passed on PHP 8.0, 8.1, 8.2, 8.3, 8.4, and 8.5.
 - Expand call-site typing metadata and VM semantics in later phases.
 - Expand AST coverage only as exact semantics are approved.
 - Approve or revise ADR decisions before later phases.
@@ -65,8 +67,7 @@ These constraints are not substitutes for the missing specifications.
 ## Tested PHP versions
 
 Local: PHP 8.5.13, compiler suite passes.
-PHP 8.0, 8.1, 8.2, 8.3, and 8.4: `NOT TESTED LOCALLY`; the matrix workflow
-is defined but has not yet been executed.
+GitHub Actions run `47345448237`: PHP 8.0, 8.1, 8.2, 8.3, 8.4, and 8.5 all pass.
 
 ## Next action
 
