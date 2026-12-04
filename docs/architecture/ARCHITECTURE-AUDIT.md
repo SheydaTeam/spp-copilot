@@ -9,13 +9,13 @@ It is an evidence-based pre-specification audit, not an implementation audit.
 
 | Area | Finding | Severity | Impact |
 |---|---|---|---|
-| Mandatory specifications | `docs/TRD.md`, `docs/BYTECODE-SPEC.md`, `docs/RUNTIME-SPEC.md`, and `docs/IMPLEMENTATION-PLAN.md` are absent | Critical | Architecture and acceptance contracts cannot be frozen |
-| Implementation | No PHP source, tests, or build tooling is present | Critical | No implementation behavior can be verified |
-| CI | No CI configuration or test runner is present | High | The PHP 8.0-8.5 matrix is not automated |
-| Coding standards | No project coding-standard or Composer configuration is present | High | Style, static analysis, and dependency policy are undefined |
-| CLI/build tooling | No build CLI is present | High | Phase 6 cannot be assessed or started |
-| Documentation | Phase prompts exist, but approved ADRs and implementation status do not | High | Decisions and implementation progress are not controlled |
-| Git history | Repository contains only uploaded prompt documents | Medium | No prior implementation or ADR history to preserve |
+| Mandatory specifications | Core specifications are present under `docs/` | Low | Architecture and acceptance contracts are available |
+| Implementation | Phase 1 compiler foundation is in progress | High | Bytecode, package, and VM behavior do not yet exist |
+| CI | A PHP 8.0-8.5 matrix workflow is present | Medium | The workflow has not yet been executed in this environment |
+| Coding standards | Composer and PHPUnit configuration are present | Low | Static analysis and release gates remain to be added |
+| CLI/build tooling | Phase 1 does not require the release CLI | Medium | CLI/build tooling is a later-phase deliverable |
+| Documentation | Phase deliverables and proposed ADRs are present | Medium | Several ADRs remain proposed rather than approved |
+| Git history | Repository began with uploaded prompt documents | Low | Implementation history now starts with Phase 1 |
 
 ## Specification audit
 
@@ -55,6 +55,6 @@ dependency manifest.
 
 ## Recommendation
 
-Do not start implementation. Restore or add the four mandatory specifications,
-review the proposed ADRs, approve the subset contract, and establish the test
-and CI baseline. Then update `docs/IMPLEMENTATION-STATUS.md` before Phase 1.
+Continue Phase 1 using the revised specification baseline. Keep unsupported
+semantics out of the IR, run the PHP matrix, and treat proposed ADRs as
+blocking decisions only when later implementation directly depends on them.

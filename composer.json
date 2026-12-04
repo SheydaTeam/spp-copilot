@@ -1,0 +1,25 @@
+{
+    "name": "sheydateam/spp-copilot",
+    "description": "Sheyda PHP Protector compiler and runtime foundation",
+    "type": "project",
+    "require": {
+        "php": ">=8.0"
+    },
+    "require-dev": {
+        "nikic/php-parser": "^5.6",
+        "phpunit/phpunit": "^9.6"
+    },
+    "autoload": {
+        "psr-4": {
+            "Spp\\": "packages/compiler/src/Spp/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Spp\\Tests\\": "packages/compiler/tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit --configuration phpunit.xml.dist"
+    }
+}

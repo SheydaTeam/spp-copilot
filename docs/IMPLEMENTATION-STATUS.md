@@ -2,33 +2,32 @@
 
 ## Current phase
 
-**Phase 0 — Architecture Audit & Specification Freeze**
+**Phase 1 — PHP Subset Analyzer & Compiler Foundation**
 
-Status: **BLOCKED_FROM_PHASE_1**
+Status: **IN_PROGRESS**
 
 ## Completed
 
-- Reviewed repository contents.
-- Reviewed all phase prompt documents.
-- Audited repository structure, tooling, implementation, and documentation.
-- Identified mandatory missing specifications.
-- Created the architecture audit and proposed freeze documents.
+- Reviewed all mandatory specifications and Phase 0 deliverables.
+- Audited repository structure and tooling.
 - Created proposed ADR set for review.
+- Added nikic/PHP-Parser and PHPUnit build dependencies.
+- Implemented source loading, structured diagnostics, feature registry,
+  recursive compatibility analysis, parser-independent IR, AST transformation,
+  IR validation, and compiler orchestration.
+- Added the PHP 8.0-8.5 compatibility CI matrix.
+- Added compiler documentation and 7 focused unit tests.
 
 ## Pending
 
-- Add `docs/TRD.md`.
-- Add `docs/BYTECODE-SPEC.md`.
-- Add `docs/RUNTIME-SPEC.md`.
-- Add `docs/IMPLEMENTATION-PLAN.md`.
-- Approve or revise proposed ADRs.
-- Establish CI and PHP 8.0-8.5 test environments.
-- Approve the PHP subset contract.
+- Run the CI matrix on PHP 8.0, 8.1, 8.2, 8.3, 8.4, and 8.5.
+- Expand AST coverage only as exact semantics are approved.
+- Approve or revise ADR decisions before later phases.
+- Implement bytecode generation only in Phase 2.
 
 ## Approved decisions
 
-The repository contains no prior approved ADR set. Fixed constraints stated in
-the phase prompts include:
+Fixed constraints stated in the phase prompts and mandatory specifications include:
 
 - PHP customer support 8.0-8.5.
 - Pure-PHP runtime.
@@ -44,34 +43,27 @@ These constraints are not substitutes for the missing specifications.
 
 ## Unresolved issues
 
-- SPB header and section directory.
-- Canonical signing representation.
-- Ed25519 implementation and compatibility.
-- Public-key distribution and rotation.
-- Encryption and key management.
-- Semantic PHP subset.
-- Native import symbols.
-- Callback identity and lifecycle.
-- Compiler dependencies.
-- Runtime packaging/autoloading.
-- Diagnostics/source maps.
+- SPB header/directory details beyond the revised specifications.
+- Canonical signing implementation and key rotation.
+- Ed25519 provider review.
+- Encryption/key delivery remains disabled for MVP.
+- Native import descriptors and callbacks remain future-phase work.
+- PHP subset runtime semantics need differential VM validation.
 
 ## Risks
 
-- **Critical:** Missing core specifications prevent implementation design.
-- **High:** No source or test infrastructure exists.
-- **High:** No PHP version matrix has been executed.
-- **Medium:** Ambiguous future requirements cannot be resolved safely.
+- **High:** The PHP 8.0-8.5 CI matrix has not executed yet.
+- **High:** Trait, closure, interface, enum, and dynamic semantics remain deferred.
+- **Medium:** Differential native-PHP fixtures are not yet complete.
 
 ## Tested PHP versions
 
-No PHP version is currently tested. Runtime and host compatibility:
-`NOT TESTED`.
+Local: PHP 8.5.13, compiler suite passes.
+PHP 8.0, 8.1, 8.2, 8.3, and 8.4: `NOT TESTED LOCALLY`; the matrix workflow
+is defined but has not yet been executed.
 
 ## Next action
 
-1. Supply or restore the four mandatory specification documents.
-2. Review and approve or revise the proposed ADRs.
-3. Resolve implementation-dependency and subset decisions.
-4. Add a baseline test/CI environment.
-5. Update this status before starting Phase 1.
+1. Execute the GitHub Actions matrix on PHP 8.0-8.5.
+2. Review and accept/reject the unresolved implementation decisions.
+3. Add or correct implementation only for constructs demonstrably covered by tests.

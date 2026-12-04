@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Spp\Compiler;
+
+use PhpParser\Node;
+
+final class CompatibilityAnalyzer
+{
+    public function __construct(private readonly FeatureRegistry $features)
+    {
+    }
+
+    /** @param list<Node> $ast @return list<Diagnostic> */
+    public function analyze(string $file, array $ast): array
+    {
+        $diagnostics = [];
+        foreach ($ast as $node) {
+            $this->visitNode($file, $node, $diagnostics);
+        }
+        return $diagnostics;
+    }
+
+    /** @param list<Diagnostic> $diagnostics */
+    private function visitNode(string $file, Node $node, array &$diagnostics): void
+    {
+        $class = $node::class;
+        $featureId = null;
+        $message = null;
+
+        if ($node instanceof Node\Stmt\Trait_) {
+            $featureId = 'php.trait'; $message = 'Traits are unsupported in the initial IR.';
+        } elseif ($node instanceof Node\Stmt\Enum_) {
+            $featureId = 'php.enums'; $message = 'Enums are deferred.';
+        } elseif ($node instanceof Node\Expr\Eval_) {
+            $featureId = 'php.eval'; $message = 'eval() is forbidden.';
+        } elseif ($node instanceof Node\Expr\Yield_ || $node instanceof Node\Expr\YieldFrom) {
+            $featureId = 'php.generators'; $message = 'Generators are deferred.';
+        } elseif ($node instanceof Node\Stmt\Attribute || $node instanceof Node\AttributeGroup) {
+            $featureId = 'php.attributes'; $message = 'Attributes are unsupported.';
+        } elseif ($node instanceof Node\Expr\Closure || $node instanceof Node\Expr\ArrowFunction) {
+            $featureId = 'php.closure'; $message = 'Closures are deferred until capture semantics are approved.';
+        } elseif ($node instanceof Node\Expr\Variable && !is_string($node->name)) {
+            $featureId = 'php.variable-variable'; $message = 'Variable-variable names are unsupported.';
+        } elseif ($node instanceof Node\Param && $node->byRef) {
+            $featureId = 'php.references'; $message = 'Reference parameters are unsupported.';
+        } elseif ($node instanceof Node\Param && $node->variadic) {
+            $featureId = 'php.references'; $message = 'Variadic parameters are deferred until array semantics are frozen.';
+        } elseif ($node instanceof Node\Stmt\Interface_) {
+            $featureId = 'php.interface'; $message = 'Interfaces are deferred until method contracts are verified.';
+        } elseif ($node instanceof Node\Expr\Include_) {
+            $featureId = 'php.eval'; $message = 'Include and require source execution is forbidden.';
+        } elseif ($node instanceof Node\Stmt\TraitUse) {
+            $featureId = 'php.trait'; $message = 'Trait composition is unsupported.';
+        } elseif ($node instanceof Node\Expr\FuncCall && !($node->name instanceof Node\Name)) {
+            $featureId = 'php.dynamic-call'; $message = 'Dynamic function calls are unsupported.';
+        } elseif ($node instanceof Node\Expr\MethodCall && $node->name instanceof Node\Expr) {
+            $featureId = 'php.dynamic-call'; $message = 'Dynamic method calls are unsupported.';
+        } elseif ($node instanceof Node\Expr\PropertyFetch && $node->name instanceof Node\Expr) {
+            $featureId = 'php.dynamic-property'; $message = 'Dynamic property names are unsupported.';
+        } elseif ($node instanceof Node\Expr\New_ && $node->class instanceof Node\Stmt\Class_) {
+            $featureId = 'php.anonymous-class'; $message = 'Anonymous classes are unsupported.';
+        }
+
+        if ($featureId !== null) {
+            $feature = $this->features->get($featureId);
+            $range = SourceRange::fromNode($file, $node);
+            $diagnostics[] = new Diagnostic(
+                'SPP-UNSUPPORTED-001',
+                'ERROR',
+                $message,
+                $file,
+                $range,
+                $featureId,
+                $feature?->semanticConstraints ?? 'This feature lacks a frozen semantic contract.',
+                'Use a statically named construct or remove the unsupported feature.',
+            );
+        }
+
+        foreach ($node->getSubNodeNames() as $name) {
+            $value = $node->{$name};
+            if ($value instanceof Node) {
+                $this->visitNode($file, $value, $diagnostics);
+            } elseif (is_array($value)) {
+                foreach ($value as $child) {
+                    if ($child instanceof Node) {
+                        $this->visitNode($file, $child, $diagnostics);
+                    }
+                }
+            }
+        }
+    }
+}
