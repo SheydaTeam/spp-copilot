@@ -118,6 +118,22 @@ explicitly narrows its compatibility range. It does not mean every PHP
 
 There is no SPP licensing server or licensing subsystem.
 
+## PHP scalar typing and `strict_types` policy
+
+`declare(strict_types=1)` is **optional**, never a prerequisite for compiling a PHP source file or a product.
+
+- A source file without a `strict_types` declaration uses PHP's default weak scalar typing semantics.
+- A source file with `declare(strict_types=1)` uses strict scalar typing semantics for calls made from that source file, according to PHP's call-site rules.
+- The compiler must not inject, prepend, or require `declare(strict_types=1)` in user source.
+- The compiler must preserve the original source unit's typing mode and the call-site typing mode for every relevant call. It must not infer strictness from the project, package, directory, or another source unit.
+- Cross-file calls must preserve the typing mode of the caller, not silently inherit the callee file's mode.
+- Calls crossing the VM/native PHP bridge must preserve PHP-compatible scalar argument and return-type behavior. If the current bridge cannot faithfully preserve a particular case, the compiler must reject that case with a dedicated, actionable diagnostic rather than changing behavior.
+- The absence of `strict_types` is not an unsupported feature and must never produce a declaration/linking diagnostic.
+- Tests must include weak-mode and strict-mode callers, weak-mode and strict-mode callees, cross-file calls, native PHP imports, scalar parameters, scalar return types, and boundary values. Compare observable behavior with native PHP on every supported PHP version.
+- This policy does not require the compiler to support every PHP construct. Genuine unsupported syntax or semantics must still be rejected precisely.
+
+The implementation must treat typing mode as a PHP semantic property, not as a source-format validation rule.
+
 ## 5. Build and deployment environments
 
 ### 5.1 Compiler/build environment
@@ -293,3 +309,83 @@ hook/callback integration passes automated tests; - representative real
 plugin classes run correctly; - performance is measured against native
 PHP; - threat model and known limitations are documented; - no SPP
 licensing server, lease, activation, or offline-license code remains.
+
+## Atomic Compilation, Complete Coverage, and Fail-Closed Output
+
+### 1. Atomic Compilation
+
+Each selected PHP source file is one indivisible compilation unit.
+
+- The compiler must analyze and compile the complete PHP file as a single unit.
+- A file must never be split into independently accepted protected and unprotected regions.
+- All declarations and executable constructs belonging to the file must be included in that unit, including namespaces, imports, classes, interfaces, traits, enums, functions, constants, properties, methods, closures, attributes, and top-level statements, subject to the supported PHP subset.
+- The compiler may use internal AST/IR partitions, basic blocks, functions, or sections. Such internal partitioning does not permit partial source-file acceptance.
+- A successful result for a source file means the entire source file passed analysis, linking, transformation, bytecode generation, package construction, and verification.
+
+### 2. Complete Coverage
+
+For every successfully protected PHP file:
+
+- Every executable PHP construct and every product-code declaration in that file must be represented in the protected SPB bytecode or in an explicitly specified non-executable metadata field.
+- Inline HTML/text emitted by a PHP file, when part of its runtime behavior, must be represented in the protected package as data/instructions. It must not be copied as executable or behavior-bearing plaintext into the generated bootstrap.
+- The generated bootstrap must not contain original function bodies, class/method bodies, business rules, product algorithms, or other original executable product logic.
+- The compiler must not silently omit AST nodes, statements, declarations, branches, expressions, callbacks, or exception-handling regions.
+- Comments, formatting, and whitespace that have no runtime effect need not be encoded. Required WordPress plugin-header metadata is a narrowly scoped exception and may be retained in the bootstrap as metadata/comments solely for WordPress discovery. It must not be used to retain executable product logic.
+- Any additional plaintext metadata retained outside SPB must be explicitly enumerated in the artifact specification and must not contain executable product behavior.
+
+### 3. Fail Closed
+
+If any part of a selected PHP file cannot be parsed, analyzed, linked, transformed, represented in bytecode, packaged, or verified correctly:
+
+- Reject the entire file as a compilation unit.
+- Do not emit a successful bootstrap or publish an SPB for that file.
+- Do not fall back to copying the original PHP file, emitting a partially protected file, or generating a mixed protected/unprotected bootstrap.
+- Return a precise diagnostic identifying the file, source location when available, unsupported construct/semantic, and remediation.
+- A build containing multiple PHP files must report per-file diagnostics and must not report the complete build as successful if any required PHP file failed.
+- For ZIP input, preserve non-PHP entries according to the ZIP artifact contract, but reject the complete requested ZIP build if any selected PHP entry fails. Do not silently leave a failed PHP source entry unprotected in the output archive.
+- Temporary partial artifacts may exist only in an isolated staging workspace and must be removed or quarantined on failure. They must never be published as a successful deployment.
+
+### 4. Generated Bootstrap Contract
+
+A generated PHP bootstrap is a minimal loader/dispatcher, not a transformed source file.
+
+It may only:
+- preserve the minimum required WordPress plugin-header metadata for plugin discovery on the designated entry file;
+- resolve its own product-relative Runtime and matching SPB paths safely;
+- perform minimal existence/identity checks required to call the official Runtime API;
+- invoke the documented Runtime API to load and execute the corresponding protected unit;
+- return/propagate the result or failure according to the Runtime API contract.
+
+It must not:
+- contain original product logic or source function/class/method bodies;
+- contain copied executable statements from the source file;
+- contain bytecode, a second VM, a second package verifier, or duplicated package-verification logic;
+- use `eval()`, `assert()` as a code-execution mechanism, dynamic PHP source generation, or another mechanism to execute reconstructed source;
+- contain private signing keys, embedded decryption secrets, or licensing logic;
+- silently execute an original source fallback if Runtime/SPB loading fails.
+
+The Runtime is responsible for package parsing, integrity/authenticity verification, compatibility checks, bytecode loading, and VM execution before protected code runs. The bootstrap must call the actual documented Runtime API; it must not invent or duplicate that API.
+
+### 5. Build-Level Atomicity and Publication
+
+- A single-file build is successful only when its one complete source unit produces a valid bootstrap and matching SPB.
+- A multi-file build is successful only when every required PHP source unit has a complete protected artifact and the shared per-product Runtime bundle is present and valid.
+- A ZIP build is successful only when every selected PHP entry has complete coverage and all required artifacts are assembled safely; non-PHP entries are preserved according to the ZIP contract.
+- The Build API must distinguish `unit_success` from `complete_build_success`.
+- No final output directory/archive may be published until all required units, package signatures, manifests, path checks, and output assembly checks pass.
+- On any failure, return a failed build status and diagnostics; do not present partial output as deployable.
+
+### 6. Required Verification
+
+Tests must prove, rather than infer, complete coverage:
+
+1. Build fixtures containing multiple declarations and top-level statements; inspect the AST-to-IR/bytecode coverage.
+2. Place an unsupported construct after otherwise supported code; verify the whole file is rejected and no deployable artifact is published.
+3. Place unsupported syntax inside a function, class method, closure, conditional branch, and exception handler; verify whole-file rejection.
+4. Verify generated bootstrap contains no original executable logic or source bodies.
+5. Verify runtime behavior of the protected artifact against the unprotected source for all supported semantics in the fixture.
+6. Verify inline HTML/output behavior is preserved without leaving behavior-bearing source in the bootstrap.
+7. Verify a multi-file build fails as a whole when one required unit fails.
+8. Verify a ZIP build never leaves a failed PHP entry as plaintext PHP in the output.
+9. Verify no partial deployment is published after parse, link, compile, package, signature, or assembly failure.
+10. Add automated static inspection tests for forbidden bootstrap content and fallback behavior.

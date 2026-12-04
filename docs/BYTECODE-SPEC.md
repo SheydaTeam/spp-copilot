@@ -65,7 +65,7 @@ Conceptual header fields:
   Signing key ID          length-prefixed UTF-8   Selects trusted public
                                                   key
 
-  Signature envelope      Final SIGN section      Ed25519 signature over
+    Signature envelope      Final SIGN section      Ed25519 signature over
                                                   the canonical header
   -----------------------------------------------------------------------
 
@@ -99,6 +99,16 @@ section types cause rejection. Unknown optional sections may be skipped
 only when allowed by the format version.
 
 Package paths must never be used for arbitrary filesystem writes.
+
+## PHP scalar typing mode
+
+The bytecode representation must preserve PHP scalar typing semantics without requiring a strict-types declaration.
+
+- Every compiled source unit has an explicit typing-mode value in its module metadata: `weak` when no `declare(strict_types=1)` is present, and `strict` when it is present.
+- The compiler records the effective call-site mode on call instructions or in an equivalent unambiguous execution-context field. A callee's source-unit mode must not overwrite the caller's call-site mode.
+- The VM and Native Bridge must use this recorded mode when invoking typed PHP functions/methods and when enforcing supported scalar return behavior.
+- A missing declaration means `weak`; it is not an error and must not be normalized to `strict`.
+- The exact binary encoding for the mode must be frozen with the relevant format/IR ADR before release. Do not silently change an already frozen SPB field layout.
 
 ## 5. Package metadata
 
