@@ -1,7 +1,7 @@
 # ADR-013: Initial Bytecode Profile and Validation Contract
 
-- **Status:** Proposed
-- **Decision:** Pending approval
+- **Status:** Accepted
+- **Decision:** Approved by the maintainer on 2026-12-04
 - **Scope:** Phase 2 instruction profile; not the SPB container or VM
 
 ## Context
@@ -134,8 +134,8 @@ flow joins, incoming stack heights must match. A terminal `RETURN`, `THROW`, or
 
 ## Decision status
 
-Pending maintainer approval. Until accepted, this ADR is not an opcode contract
-and Phase 2 must not emit bytecode based on it.
+Accepted. This profile is the executable Phase 2 instruction and verifier
+contract. It does not authorize VM execution or SPB serialization.
 
 ## Consequences
 

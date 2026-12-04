@@ -33,63 +33,124 @@ final class AstToIrTransformer
     public function transform(string $file, array $ast): Program
     {
         $modules = [];
-        $namespace = null;
-        $imports = [];
-        $declarations = [];
-        $typingMode = 'weak';
+        $globalStatements = [];
+        $typingMode = $this->typingMode($ast);
 
         foreach ($ast as $node) {
-            if ($node instanceof Node\Stmt\Declare_) {
-                foreach ($node->declares as $declare) {
-                    if ($declare->key->toString() === 'strict_types'
-                        && $declare->value instanceof Node\Scalar\LNumber
-                        && $declare->value->value === 1) {
-                        $typingMode = 'strict';
-                    }
-                }
-                continue;
-            }
             if ($node instanceof Node\Stmt\Namespace_) {
-                $namespace = $node->name?->toString();
-                foreach ($node->stmts as $statement) {
-                    if ($statement instanceof Node\Stmt\Use_) {
-                        foreach ($statement->uses as $use) {
-                            $imports[] = new ImportDeclaration(
-                                SourceRange::fromNode($file, $use),
-                                $use->type === Node\Stmt\Use_::TYPE_FUNCTION ? 'function' : ($use->type === Node\Stmt\Use_::TYPE_CONSTANT ? 'constant' : 'class'),
-                                $use->name->toString(),
-                                $use->alias?->name,
-                            );
-                        }
-                    } elseif ($statement instanceof Node\Stmt\GroupUse) {
-                        foreach ($statement->uses as $use) {
-                            $imports[] = new ImportDeclaration(SourceRange::fromNode($file, $use), 'class', $statement->prefix->toString() . '\\' . $use->name->toString(), $use->alias?->name);
-                        }
-                    } else {
-                        $declaration = $this->transformDeclaration($file, $statement);
-                        if ($declaration !== null) {
-                            $declarations[] = $declaration;
-                        }
-                    }
+                $modules[] = $this->transformModule(
+                    $file,
+                    $node->stmts,
+                    $node->name?->toString(),
+                    $typingMode,
+                    SourceRange::fromNode($file, $node),
+                );
+            } elseif (!($node instanceof Node\Stmt\Declare_)) {
+                $globalStatements[] = $node;
+            }
+        }
+
+        if ($globalStatements !== []) {
+            $modules[] = $this->transformModule(
+                $file,
+                $globalStatements,
+                null,
+                $typingMode,
+                SourceRange::fromNode($file, $globalStatements[0]),
+            );
+        }
+
+        $range = count($ast) > 0
+            ? SourceRange::fromNode($file, $ast[0])
+            : new SourceRange(new SourceLocation($file, 1, 1), new SourceLocation($file, 1, 1));
+
+        return new Program($range, $modules);
+    }
+
+    /** @param list<Node> $statements */
+    private function transformModule(
+        string $file,
+        array $statements,
+        ?string $namespace,
+        string $defaultTypingMode,
+        SourceRange $range,
+    ): Module {
+        $imports = [];
+        $declarations = [];
+        $typingMode = $this->typingMode($statements, $defaultTypingMode);
+
+        foreach ($statements as $statement) {
+            if ($statement instanceof Node\Stmt\Use_) {
+                foreach ($statement->uses as $use) {
+                    $imports[] = new ImportDeclaration(
+                        SourceRange::fromNode($file, $use),
+                        $this->importKind($use->type ?: $statement->type),
+                        $use->name->toString(),
+                        $use->alias?->name,
+                    );
                 }
-            } elseif ($node instanceof Node\Stmt\Use_) {
-                foreach ($node->uses as $use) {
-                    $imports[] = new ImportDeclaration(SourceRange::fromNode($file, $use), 'class', $use->name->toString(), $use->alias?->name);
+            } elseif ($statement instanceof Node\Stmt\GroupUse) {
+                foreach ($statement->uses as $use) {
+                    $imports[] = new ImportDeclaration(
+                        SourceRange::fromNode($file, $use),
+                        $this->importKind($use->type ?: $statement->type),
+                        $statement->prefix->toString() . '\\' . $use->name->toString(),
+                        $use->alias?->name,
+                    );
                 }
-            } else {
-                $declaration = $this->transformDeclaration($file, $node);
+            } elseif (!($statement instanceof Node\Stmt\Declare_)) {
+                if (!$statement instanceof Node\Stmt\Function_ && !$statement instanceof Node\Stmt\Class_) {
+                    $range = SourceRange::fromNode($file, $statement);
+                    throw new CompilationException([
+                        new Diagnostic(
+                            'SPP-IR-MODULE-STATEMENT-001',
+                            'ERROR',
+                            'Top-level executable statement has no module initializer lowering.',
+                            $file,
+                            $range,
+                            'php.module-initializer',
+                            'The current compiler subset supports declarations but not module-level executable code.',
+                            'Move executable behavior into an explicitly called function.',
+                        ),
+                    ]);
+                }
+                $declaration = $this->transformDeclaration($file, $statement);
                 if ($declaration !== null) {
                     $declarations[] = $declaration;
                 }
             }
         }
 
-        $range = count($ast) > 0
-            ? SourceRange::fromNode($file, $ast[0])
-            : new SourceRange(new SourceLocation($file, 1, 1), new SourceLocation($file, 1, 1));
-        $modules[] = new Module($range, $namespace, $imports, $declarations, $typingMode);
+        return new Module($range, $namespace, $imports, $declarations, $typingMode);
+    }
 
-        return new Program($range, $modules);
+    /** @param list<Node> $statements */
+    private function typingMode(array $statements, string $default = 'weak'): string
+    {
+        foreach ($statements as $statement) {
+            if (!$statement instanceof Node\Stmt\Declare_) {
+                continue;
+            }
+            foreach ($statement->declares as $declare) {
+                if ($declare->key->toString() === 'strict_types'
+                    && $declare->value instanceof Node\Scalar\LNumber
+                    && $declare->value->value === 1) {
+                    return 'strict';
+                }
+            }
+        }
+        return $default;
+    }
+
+    private function importKind(int $type): string
+    {
+        if ($type === Node\Stmt\Use_::TYPE_FUNCTION) {
+            return 'function';
+        }
+        if ($type === Node\Stmt\Use_::TYPE_CONSTANT) {
+            return 'constant';
+        }
+        return 'class';
     }
 
     private function transformDeclaration(string $file, Node $node): ?IrNode
@@ -204,6 +265,12 @@ final class AstToIrTransformer
             return new ThrowStatement(SourceRange::fromNode($file, $node), $this->transformExpression($file, $node->expr));
         }
         if ($node instanceof Node\Stmt\Expression) {
+            if ($node->expr instanceof Node\Expr\Throw_) {
+                return new ThrowStatement(
+                    SourceRange::fromNode($file, $node),
+                    $this->transformExpression($file, $node->expr->expr),
+                );
+            }
             return $this->transformExpression($file, $node->expr);
         }
         if ($node instanceof Node\Stmt\If_) {
@@ -264,11 +331,28 @@ final class AstToIrTransformer
             return new UnaryOperation(SourceRange::fromNode($file, $expr), $operator, $this->transformExpression($file, $expr->expr));
         }
         if ($expr instanceof Node\Expr\FuncCall) {
-            $name = $expr->name instanceof Node\Name ? $expr->name->toString() : '';
+            $name = '';
+            if ($expr->name instanceof Node\Name) {
+                $name = $expr->name instanceof Node\Name\FullyQualified
+                    ? '\\' . $expr->name->toString()
+                    : ($expr->name instanceof Node\Name\Relative
+                        ? 'namespace\\' . $expr->name->toString()
+                        : $expr->name->toString());
+            }
             $arguments = array_map(fn (Node\Arg $arg): IrNode => $this->transformExpression($file, $arg->value), $expr->args);
             return new Call(SourceRange::fromNode($file, $expr), 'function', $name, $arguments);
         }
         if ($expr instanceof Node\Expr\ConstFetch) {
+            $name = strtolower($expr->name->toString());
+            if ($name === 'true') {
+                return new Literal(SourceRange::fromNode($file, $expr), true);
+            }
+            if ($name === 'false') {
+                return new Literal(SourceRange::fromNode($file, $expr), false);
+            }
+            if ($name === 'null') {
+                return new Literal(SourceRange::fromNode($file, $expr), null);
+            }
             return new Literal(SourceRange::fromNode($file, $expr), ['constant' => $expr->name->toString()]);
         }
         if ($expr instanceof Node\Expr\PropertyFetch && $expr->name instanceof Node\Identifier) {

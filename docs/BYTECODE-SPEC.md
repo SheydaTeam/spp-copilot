@@ -181,7 +181,7 @@ must not depend on PHP source text being present at runtime.
 
 ## 9. Initial instruction set
 
-The proposed initial executable Phase 2 profile is defined by [ADR-013](architecture/ADR/ADR-013-BYTECODE-PROFILE.md). It is not approved yet. Its numeric table and descriptor layouts may govern encoding and verification only after maintainer approval. The conceptual inventory below describes the broader design.
+The approved initial executable Phase 2 profile is defined by [ADR-013](architecture/ADR/ADR-013-BYTECODE-PROFILE.md). Its numeric table and descriptor layouts govern Phase 2 encoding and verification. The conceptual inventory below describes the broader design.
 
 Opcode names are conceptual. Numeric opcode allocation and operand
 encoding must be centralized and versioned.

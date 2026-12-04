@@ -35,15 +35,17 @@ final class FeatureRegistry
         $features = [
             ['php.namespace', 'LIMITED', ['Stmt\Namespace_', 'Stmt\GroupUse', 'Stmt\Use'], 'Names and aliases resolve statically.'],
             ['php.function', 'LIMITED', ['Stmt\Function_', 'Expr\FuncCall'], 'Named calls only; dynamic callables are rejected.'],
-            ['php.constant', 'LIMITED', ['Stmt\Const_', 'Expr\ConstFetch'], 'Only declared or bridged scalar constants are accepted.'],
+            ['php.constant', 'UNSUPPORTED', ['Stmt\Const_', 'Expr\ConstFetch'], 'Named constant declarations and lookups do not yet have executable IR semantics.'],
             ['php.class', 'LIMITED', ['Stmt\Class_', 'Stmt\ClassMethod', 'Stmt\Property'], 'A conservative PHP object model; no trait composition.'],
             ['php.interface', 'DEFERRED', ['Stmt\Interface_'], 'No verified semantic lowering in this phase.'],
             ['php.trait', 'UNSUPPORTED', ['Stmt\Trait_', 'Stmt\TraitUse'], 'Trait composition is not representable by the initial IR.'],
-            ['php.scalar-type', 'SUPPORTED', ['Identifier', 'NullableType', 'UnionType'], 'Only scalar types with explicitly tested runtime checks.'],
-            ['php.array', 'LIMITED', ['Expr\Array_', 'Expr\ArrayDimFetch'], 'Key coercion and ordering follow the approved VM contract.'],
-            ['php.control-flow', 'SUPPORTED', ['Stmt\If_', 'Stmt\For_', 'Stmt\Foreach_', 'Stmt\While_', 'Stmt\Do_', 'Stmt\Switch_'], 'Branches preserve source evaluation order.'],
-            ['php.match', 'LIMITED', ['Expr\Match_'], 'Arms require a VM-contract match implementation.'],
-            ['php.exception', 'LIMITED', ['Stmt\TryCatch', 'Stmt\Throw_', 'Stmt\Catch_', 'Stmt\Finally_'], 'Exception propagation is bounded and request-scoped.'],
+            ['php.scalar-type', 'LIMITED', ['Identifier', 'NullableType', 'UnionType'], 'Type descriptors are preserved; VM enforcement is not implemented.'],
+            ['php.intersection-type', 'UNSUPPORTED', ['IntersectionType'], 'Intersection type semantics are deferred.'],
+            ['php.strict-types', 'LIMITED', ['Declare_'], 'Only literal values 0 and 1 are valid; source-unit mode is carried into IR and call-site bytecode.'],
+            ['php.array', 'LIMITED', ['Expr\Array_'], 'Array nodes are represented in IR, but profile 1.0 has no array opcodes.'],
+            ['php.control-flow', 'LIMITED', ['Stmt\If_', 'Stmt\Else_'], 'Only conditional branches have IR and profile 1.0 code generation.'],
+            ['php.match', 'DEFERRED', ['Expr\Match_'], 'Match arms have no profile 1.0 lowering.'],
+            ['php.exception', 'LIMITED', ['Stmt\Throw_', 'Expr\Throw_'], 'Throw has a profile 1.0 opcode; try/catch/finally do not.'],
             ['php.closure', 'DEFERRED', ['Expr\Closure', 'Expr\ArrowFunction'], 'Capture semantics are not frozen for Phase 1.'],
             ['php.references', 'UNSUPPORTED', ['Expr\Variable', 'Param\Variadic'], 'Reference aliasing is deferred.'],
             ['php.dynamic-call', 'UNSUPPORTED', ['Expr\FuncCall', 'Expr\MethodCall'], 'Variable callable targets are rejected.'],
@@ -55,6 +57,9 @@ final class FeatureRegistry
             ['php.variable-variable', 'UNSUPPORTED', ['Expr\Variable'], 'Variable variable names are rejected.'],
             ['php.dynamic-property', 'UNSUPPORTED', ['Expr\PropertyFetch'], 'Dynamic member names are rejected.'],
             ['php.unlowered-node', 'UNSUPPORTED', ['Stmt'], 'Any AST statement without an explicit IR transformation is rejected.'],
+            ['php.call-arguments', 'UNSUPPORTED', ['Arg'], 'Named, unpacked, and reference arguments are rejected until represented by IR.'],
+            ['php.array-item-metadata', 'UNSUPPORTED', ['ArrayItem'], 'Unpacking and by-reference array items are rejected until represented by IR.'],
+            ['php.module-initializer', 'UNSUPPORTED', ['Stmt\Expression'], 'Top-level executable statements require a module initializer contract.'],
         ];
 
         foreach ($features as [$id, $status, $syntax, $constraint]) {

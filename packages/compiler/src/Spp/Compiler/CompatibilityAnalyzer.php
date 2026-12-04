@@ -35,6 +35,11 @@ final class CompatibilityAnalyzer
             $featureId = 'php.enums'; $message = 'Enums are deferred.';
         } elseif ($node instanceof Node\Expr\Eval_) {
             $featureId = 'php.eval'; $message = 'eval() is forbidden.';
+        } elseif ($node instanceof Node\Expr\ConstFetch
+            && !in_array(strtolower($node->name->toString()), ['true', 'false', 'null'], true)) {
+            $featureId = 'php.constant'; $message = 'Named constant lookups are not represented in executable IR.';
+        } elseif ($node instanceof Node\Stmt\Const_ || $node instanceof Node\Stmt\ClassConst) {
+            $featureId = 'php.constant'; $message = 'Named constant declarations are not yet represented in executable IR.';
         } elseif ($node instanceof Node\Expr\Yield_ || $node instanceof Node\Expr\YieldFrom) {
             $featureId = 'php.generators'; $message = 'Generators are deferred.';
         } elseif ($node instanceof Node\Stmt\Attribute || $node instanceof Node\AttributeGroup) {
@@ -47,8 +52,39 @@ final class CompatibilityAnalyzer
             $featureId = 'php.references'; $message = 'Reference parameters are unsupported.';
         } elseif ($node instanceof Node\Param && $node->variadic) {
             $featureId = 'php.references'; $message = 'Variadic parameters are deferred until array semantics are frozen.';
+        } elseif ($node instanceof Node\Arg && ($node->name !== null || $node->unpack || $node->byRef)) {
+            $featureId = 'php.call-arguments';
+            $message = 'Named, unpacked, and reference call arguments are unsupported.';
+        } elseif ($node instanceof Node\IntersectionType) {
+            $featureId = 'php.intersection-type';
+            $message = 'Intersection type semantics are unsupported.';
+        } elseif ($node instanceof Node\ArrayItem && ($node->unpack || $node->byRef)) {
+            $featureId = 'php.array-item-metadata';
+            $message = 'Unpacked and by-reference array items are unsupported.';
         } elseif ($node instanceof Node\Stmt\Interface_) {
             $featureId = 'php.interface'; $message = 'Interfaces are deferred until method contracts are verified.';
+        } elseif ($node instanceof Node\Stmt\TryCatch) {
+            $featureId = 'php.exception'; $message = 'try/catch/finally is not supported by bytecode profile 1.0.';
+        } elseif ($node instanceof Node\Expr\Match_) {
+            $featureId = 'php.match'; $message = 'match expressions have no bytecode profile 1.0 lowering.';
+        } elseif ($node instanceof Node\Stmt\For_
+            || $node instanceof Node\Stmt\Foreach_
+            || $node instanceof Node\Stmt\While_
+            || $node instanceof Node\Stmt\Do_
+            || $node instanceof Node\Stmt\Switch_
+            || $node instanceof Node\Stmt\Break_
+            || $node instanceof Node\Stmt\Continue_) {
+            $featureId = 'php.control-flow';
+            $message = 'Loop and switch control flow has no bytecode profile 1.0 lowering.';
+        } elseif ($node instanceof Node\Stmt\Declare_) {
+            foreach ($node->declares as $declare) {
+                if ($declare->key->toString() === 'strict_types'
+                    && (!$declare->value instanceof Node\Scalar\LNumber || !in_array($declare->value->value, [0, 1], true))) {
+                    $featureId = 'php.strict-types';
+                    $message = 'strict_types must be the literal integer 0 or 1.';
+                    break;
+                }
+            }
         } elseif ($node instanceof Node\Expr\Include_) {
             $featureId = 'php.eval'; $message = 'Include and require source execution is forbidden.';
         } elseif ($node instanceof Node\Stmt\TraitUse) {
@@ -108,6 +144,7 @@ final class CompatibilityAnalyzer
             || $node instanceof Node\Stmt\Expression
             || $node instanceof Node\Stmt\Return_
             || $node instanceof Node\Stmt\Throw_
-            || $node instanceof Node\Stmt\If_;
+            || $node instanceof Node\Stmt\If_
+            || $node instanceof Node\Stmt\Else_;
     }
 }

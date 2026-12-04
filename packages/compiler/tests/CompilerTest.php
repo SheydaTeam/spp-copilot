@@ -64,6 +64,26 @@ PHP;
         (new Compiler())->compileSource('/fixture.php', '<?php eval("return 1;");');
     }
 
+    public function testRejectsNamedConstantFetchDuringCompatibilityAnalysis(): void
+    {
+        try {
+            (new Compiler())->compileSource('/fixture.php', '<?php function value() { return APP_VERSION; }');
+            self::fail('Named constant fetch should be rejected.');
+        } catch (CompilationException $exception) {
+            self::assertSame('php.constant', $exception->diagnostics[0]->featureId);
+        }
+    }
+
+    public function testReportsLoopsAsUnsupportedControlFlow(): void
+    {
+        try {
+            (new Compiler())->compileSource('/fixture.php', '<?php function loop() { while (true) {} }');
+            self::fail('Loop control flow should be rejected.');
+        } catch (CompilationException $exception) {
+            self::assertSame('php.control-flow', $exception->diagnostics[0]->featureId);
+        }
+    }
+
     public function testRejectsDynamicFunctionCall(): void
     {
         $this->expectException(CompilationException::class);
@@ -74,6 +94,57 @@ PHP;
     {
         $this->expectException(CompilationException::class);
         (new Compiler())->compileSource('/fixture.php', '<?php echo "must not be dropped";');
+    }
+
+    public function testRejectsTopLevelExecutableExpressionUntilModuleInitializersAreDefined(): void
+    {
+        $this->expectException(CompilationException::class);
+        (new Compiler())->compileSource('/fixture.php', '<?php function greet() { return 1; } greet();');
+    }
+
+    public function testPreservesMultipleNamespaceBlocksAsDistinctModules(): void
+    {
+        $program = (new Compiler())->compileSource('/fixture.php', <<<'PHP'
+<?php
+namespace First {
+    function first(): int { return 1; }
+}
+namespace Second {
+    function second(): int { return 2; }
+}
+PHP);
+
+        self::assertCount(2, $program->modules);
+        self::assertSame('First', $program->modules[0]->namespace);
+        self::assertSame('Second', $program->modules[1]->namespace);
+    }
+
+    public function testRejectsNamedOrUnpackedArgumentsBeforeIrLosesTheirSemantics(): void
+    {
+        $this->expectException(CompilationException::class);
+        (new Compiler())->compileSource('/fixture.php', <<<'PHP'
+<?php
+function target($value) { return $value; }
+function caller() { return target(value: 1); }
+PHP);
+    }
+
+    public function testRejectsIntersectionTypesInsteadOfDroppingThem(): void
+    {
+$this->expectException(CompilationException::class);
+(new Compiler())->compileSource('/fixture.php', '<?php function accepts(Countable&Iterator $value): void {}');
+    }
+
+    public function testRejectsArrayUnpackingInsteadOfDroppingItFromIr(): void
+    {
+$this->expectException(CompilationException::class);
+(new Compiler())->compileSource('/fixture.php', '<?php function merge($values) { return [...$values]; }');
+    }
+
+    public function testRejectsInvalidStrictTypesValue(): void
+    {
+$this->expectException(CompilationException::class);
+(new Compiler())->compileSource('/fixture.php', '<?php declare(strict_types=2); function value() { return 1; }');
     }
 
     public function testReportsMultipleUnsupportedNodes(): void
