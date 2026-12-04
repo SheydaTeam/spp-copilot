@@ -95,7 +95,7 @@ Status: **BLOCKED — ADR-003 evidence, ADR-004/014 approval, and implementation
 - Added a Native Sodium evidence PHPUnit suite and a PHP 8.0-8.5 CI workflow.
   The workflow has not yet run. On local PHP 8.5.13 CLI/libsodium 1.0.18,
   the evidence suite passes its RFC 8032, malformed-input, maximum-length
-  transcript, and listed strict-key vectors (10 tests, 152 assertions); its
+  transcript, and listed strict-key vectors (13 tests, 280 assertions); its
   no-Sodium subprocess test is skipped because this PHP build still loads
   Sodium with `php -n`.
 - Confirmed from PHP extension sources that PHP 8.0-8.5 do not expose

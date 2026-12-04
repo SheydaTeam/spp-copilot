@@ -215,7 +215,7 @@ existing canonical non-prime-subgroup vector is tested, while a distinct
 mixed-order fixture and all-version execution remain open evidence. See the
 evidence report for exact results and limitations.
 
-The local PHPUnit harness passed 10 tests / 152 assertions. Its no-Sodium
+The local PHPUnit harness passed 13 tests / 280 assertions. Its no-Sodium
 subprocess case was skipped because the available PHP build loads Sodium even
 with `php -n`; the configured CI job is intended to require that negative
 case, but CI has not run. The harness is not a Runtime or WordPress

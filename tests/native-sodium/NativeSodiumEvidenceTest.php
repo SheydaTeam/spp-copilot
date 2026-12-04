@@ -56,6 +56,20 @@ final class NativeSodiumEvidenceTest extends TestCase
         }
     }
 
+    public function testDeterministicNativeSodiumPublicKeysAreAccepted(): void
+    {
+        for ($index = 0; $index < 8; $index++) {
+            $seed = hash('sha256', 'SPP strict validation fixture ' . $index, true);
+            $keyPair = sodium_crypto_sign_seed_keypair($seed);
+            $publicKey = sodium_crypto_sign_publickey($keyPair);
+            self::assertSame(32, strlen($publicKey));
+            self::assertTrue(
+                self::nativeConversionAccepts($publicKey),
+                'Deterministic Native Sodium public key ' . $index . ' must be prime-subgroup valid.',
+            );
+        }
+    }
+
     public function testAdr004AndEncodingEdgeNegativePublicKeyVectorsAreRejected(): void
     {
         $vectors = require __DIR__ . '/fixtures/public-key-vectors.php';
@@ -89,6 +103,17 @@ final class NativeSodiumEvidenceTest extends TestCase
                 'reason' => $vectors['wrong_lengths']['reason'],
                 'expected' => $vectors['wrong_lengths']['expected'],
                 'requirement' => $vectors['wrong_lengths']['requirement'],
+            ];
+        }
+
+        foreach ($vectors['mixed_order']['vectors'] as $index => $hex) {
+            $negative[] = [
+                'name' => 'independently derived mixed-order vector ' . ($index + 1),
+                'hex' => $hex,
+                'reason' => $vectors['mixed_order']['reason']
+                    . ' (torsion order ' . $vectors['mixed_order']['torsion_order'][$index] . ').',
+                'expected' => $vectors['mixed_order']['expected'],
+                'requirement' => $vectors['mixed_order']['requirement'],
             ];
         }
 
@@ -242,6 +267,49 @@ final class NativeSodiumEvidenceTest extends TestCase
         );
 
         self::assertSame($firstRun, $secondRun);
+    }
+
+    public function testEveryNonCanonicalYEncodingIsGeneratedAndRejected(): void
+    {
+        $vectors = require __DIR__ . '/fixtures/public-key-vectors.php';
+        $encodings = $vectors['noncanonical_y_range']['vectors'];
+
+        self::assertCount(38, $encodings);
+        foreach ($encodings as $hex) {
+            $encoding = hex2bin($hex);
+            self::assertSame(32, strlen($encoding));
+            self::assertFalse(
+                self::nativeConversionAccepts($encoding),
+                'Non-canonical y/sign encoding must be rejected: ' . bin2hex($encoding),
+            );
+        }
+    }
+
+    public function testMixedOrderCandidateAndDerivedVectorsAreRejected(): void
+    {
+        $vectors = require __DIR__ . '/fixtures/public-key-vectors.php';
+
+        foreach ($vectors['mixed_order']['candidate_vectors_as_supplied'] as $index => $hex) {
+            if (strlen($hex) % 2 !== 0) {
+                self::assertFalse(self::nativeConversionAccepts(false));
+                continue;
+            }
+            self::assertFalse(
+                self::nativeConversionAccepts(hex2bin($hex)),
+                'Supplied mixed-order candidate ' . ($index + 1) . ' must be rejected.',
+            );
+        }
+
+        foreach ($vectors['mixed_order']['vectors'] as $index => $hex) {
+            self::assertSame(
+                32,
+                strlen(hex2bin($hex)),
+            );
+            self::assertFalse(
+                self::nativeConversionAccepts(hex2bin($hex)),
+                'Derived mixed-order P_' . ($index + 1) . ' must be rejected.',
+            );
+        }
     }
 
     public function testUserlandSodiumCompatibilityShimsDoNotBecomeNativeExtension(): void

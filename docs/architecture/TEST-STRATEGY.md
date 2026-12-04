@@ -77,6 +77,9 @@ that executes protected product code. Record results independently for PHP
   fail through the controlled diagnostic path;
 - all ADR-004 valid and invalid public-key vectors pass through the exact
   native key-validation path; and
+- all 38 `y=p..2^255-1` encodings with both sign-bit variants, seven
+  independently derived mixed-order `P_k=B+kT` vectors, and exact negative-
+  zero/small-order vectors pass/fail through the Native conversion API; and
 - the Runtime reaches the direct native verifier call with arguments in the
   order signature, message, public key.
 

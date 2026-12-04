@@ -31,6 +31,10 @@ foreach (array_merge(
         static fn (string $hex): array => ['name' => 'wrong-length:' . $hex, 'hex' => $hex],
         $vectors['wrong_lengths']['vectors'],
     ),
+    array_map(
+        static fn (string $hex): array => ['name' => 'mixed-order:' . $hex, 'hex' => $hex],
+        $vectors['mixed_order']['vectors'],
+    ),
 ) as $vector) {
     $publicKey = hex2bin($vector['hex']);
     try {

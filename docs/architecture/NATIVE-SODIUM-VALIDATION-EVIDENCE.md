@@ -14,6 +14,14 @@ but no job has been run. Local execution is limited to PHP 8.5.13 CLI with
 Native Sodium/libsodium 1.0.18. A passing CLI run is not evidence that
 PHP-FPM, Apache, or another customer/installer SAPI loads the extension.
 
+Fixture and harness integrity hashes (SHA-256):
+
+- `tests/native-sodium/fixtures/public-key-vectors.php`: `407ce23af4d8857a2a095dfb3ed3149a28c50a5bf749f9f5f5ebf9f61f989d55`
+- `tests/native-sodium/NativeSodiumEvidenceTest.php`: `d2977cea1f921823efe858e417c426145ffe9be2d991e488ea5c8a0159901e87`
+- `tests/native-sodium/MaximumTranscript.php`: `74ccb6af9b06d666a43028f4e35d467c9f2b80e566dfff2a77b1ecc88b15f941`
+- `tests/native-sodium/probe.php`: `cc979f871f4191f0987d326e98b9d2deb99766fe3dc6759817ee2f56765bcc97`
+- `.github/workflows/native-sodium-evidence.yml`: `f8502ea57b6674c64854bb4fec176edb2af3ee05e736af38d3f780bfe82f92ef`
+
 ## A. PHP API capability
 
 PHP API references: [Sodium function reference](https://www.php.net/manual/en/ref.sodium.php),
@@ -52,6 +60,26 @@ point. In 1.0.18 it tests both X=0 and Y=Z for the identity. Consequently,
 requirement. The proposed minimum is 1.0.18; this proposal has not been
 verified on every supported PHP distribution or SAPI.
 
+The relevant helper is identical in libsodium 1.0.18 (`940ef42797...`,
+1.0.18-RELEASE), 1.0.19 (`fb4533b0a...`), and 1.0.20
+(`9511c982fb1d046470a8b42aa36556cdb7da15de`). It executes
+`ge25519_mul_l(&pl,p)`, then requires `pl.X=0` and `pl.Y=pl.Z`. This is
+different from the separately implemented, direct mixed-order-safe prime-
+subgroup predicate now present on libsodium's stable/master source, which
+uses the Edwards curve/torsion equations rather than only checking `[L]P`.
+The old helper is the helper called by both conversion and
+`crypto_core_ed25519_is_valid_point()` in these releases. The task's
+conversion API is therefore exposed to the same old implementation issue:
+source analysis cannot establish that the conversion path rejects every
+mixed-order point merely because it calls `ge25519_is_on_main_subgroup()`.
+
+This makes canonical and mixed-order behavior separate requirements.
+Canonical encoding is enforced for noncanonical y values in the inspected
+conversion path by `ge25519_frombytes_negate_vartime()`/field parsing;
+noncanonical mixed-point data still requires a point decode and the same
+subgroup helper. The old helper is not an explicit Ed25519 point-validity
+API, and it is not enough source evidence to confirm ADR-004.
+
 ### Direct local Native PHP API results
 
 The local test suite called the actual PHP Sodium functions, confirmed
@@ -71,6 +99,47 @@ requirement reference, and API evaluated. The evidence suite's direct
 | Listed small-order encodings | 7 | Reject | All rejected |
 | Every encoded `y` value from `p` through `2^255-1`, with both sign-bit values (`y=p..p+18`) | 38 | Reject | All rejected |
 | Wrong public-key lengths (31 and 33 bytes) | 2 | Reject | Both rejected |
+
+### Canonical 38-vector and mixed-order evidence
+
+The 38 fixture encodings are the exact `y=p..p+18` values, p=2^255-19,
+with sign 0 and sign 1 for each y. They are listed as exact 32-byte
+hexadecimal strings in `fixtures/public-key-vectors.php`. On PHP 8.5.13/
+libsodium 1.0.18, all 38 conversion calls were rejected. These are finite
+exhaustive tests of the 19 allowed 255-bit y residues, not a proof of all
+possible canonical encodings. Independent source review is the basis for
+canonicality of the conversion helper, and PHP 8.0-8.4 have not run.
+
+Independent Edwards25519 affine arithmetic validated a standard base point
+B and order-8 torsion point T=the existing `26e895...fc05` small-order
+encoding. For k=1 through 7, P_k=B+kT was independently calculated. The
+derived canonical encodings are checked into the fixture at:
+
+| k | torsion order in `[L]P_k` | exact P_k encoding |
+|---:|---:|---|
+| 1 | 8 | `55ae61520ca466adcc4ae4a32dc1633a5d749c64a5b50f136fc3469f27e48766` |
+| 2 | 4 | `9bad33f580df7ecc49df5342bac8145d5bedc40f573d1b067f3c4ce449689a95` |
+| 3 | 8 | `13661d745ad63221ca5da0456fa618713511dc60668aa464e55b09a20ff7fc9d` |
+| 4 | 2 | `9599999999999999999999999999999999999999999999999999999999999919` |
+| 5 | 8 | `98519eadf35b995233b51b5cd23e9cc5a28b639b5a4af0ec903cb960d81b7899` |
+| 6 | 4 | `5252cc0a7f208133b620acbd4537eba2a4123bf0a8c2e4f980c3b31bb697656a` |
+| 7 | 8 | `da99e28ba529cdde35a25fba9059e78ecaee239f99755b9b1aa4f65df0080362` |
+
+The seven derived encodings are canonical, decode on the Edwards25519 curve,
+and have non-zero prime-order times-torsion behavior:
+`[L]P_k` is non-identity and each `[8][L]P_k` is identity. Their total orders
+are 8L, 4L, 8L, 2L, 8L, 4L, and 8L respectively.
+
+On PHP 8.5.13/libsodium 1.0.18, the native conversion API rejected all seven
+derived vectors with `SodiumException`.
+
+The task-supplied seven candidate strings are retained verbatim in the
+fixture's `candidate_vectors_as_supplied` section for reproducibility. The
+first candidate is 63 hexadecimal characters and is therefore not an exact
+32-byte point. Several other supplied strings differ from the independently
+derived encodings and could not all be independently validated as canonical
+Edwards points. They are not silently substituted or relabeled. The
+independently derived P_k set is the valid mixed-order gate.
 
 The fixture intentionally retains overlapping edge vectors where a base ADR
 vector is also a small-order or non-canonical encoding. A repeated second
@@ -138,7 +207,7 @@ Locally executed:
 
 | Command | Observed result |
 |---|---|
-| `vendor/bin/phpunit --configuration tests/native-sodium/phpunit.xml` | 10 tests, 152 assertions; passed; 1 no-Sodium subprocess test skipped because this PHP build still loads Sodium under `php -n` |
+| `vendor/bin/phpunit --configuration tests/native-sodium/phpunit.xml` | 13 tests, 280 assertions; passed; 1 no-Sodium subprocess test skipped because this PHP build still loads Sodium under `php -n` |
 | Two independent `php tests/native-sodium/probe.php` processes followed by `diff` | Identical output; RFC 8032 vectors and all listed conversion outcomes matched |
 | `php tests/native-sodium/benchmark.php` | Completed on PHP 8.5.13 CLI / libsodium 1.0.18 |
 
@@ -161,11 +230,11 @@ Local benchmark evidence (no extrapolation to other PHP versions):
 | Host | AMD Ryzen 9 9900X 12-Core Processor; Linux 7.0.0-43-generic; x86_64 |
 | Backend | Native `sodium_crypto_sign_verify_detached($signature, $message, $publicKey)` |
 | Input | 2,123 bytes |
-| First call | 33,723 ns, first invocation in the benchmark process |
-| 1 verification per batch | 1,000 repetitions; 1,000 operations; 30,208,138 ns total; 30,208 ns average |
-| 5 verifications per batch | 1,000 repetitions; 5,000 operations; 146,459,162 ns total; 29,292 ns average |
-| 10 verifications per batch | 1,000 repetitions; 10,000 operations; 290,791,893 ns total; 29,079 ns average |
-| 20 verifications per batch | 1,000 repetitions; 20,000 operations; 583,260,674 ns total; 29,163 ns average |
+| First call | 38,142 ns, first invocation in the benchmark process |
+| 1 verification per batch | 1,000 repetitions; 1,000 operations; 30,351,988 ns total; 30,352 ns average |
+| 5 verifications per batch | 1,000 repetitions; 5,000 operations; 150,634,732 ns total; 30,127 ns average |
+| 10 verifications per batch | 1,000 repetitions; 10,000 operations; 295,096,087 ns total; 29,510 ns average |
+| 20 verifications per batch | 1,000 repetitions; 20,000 operations; 589,444,477 ns total; 29,472 ns average |
 | Peak PHP memory | 2,097,152 bytes |
 | Cache / phase | No application cache; first call measured separately, batches warm |
 | Scope | PHP CLI API microbenchmark only; not Runtime/full-request performance |
