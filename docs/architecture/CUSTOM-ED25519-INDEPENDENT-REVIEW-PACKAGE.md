@@ -1,7 +1,10 @@
 # Custom Ed25519 Validator — Independent Review Package
 
-**Status:** Prepared for independent review; no independent security audit has
-occurred. This package does not approve production use or integration.
+**Status:** `EXTERNAL_AUDIT_WAIVED_BY_MAINTAINER` (2026-12-05). No independent
+external security audit has occurred. The maintainer accepts the risk of
+using the custom validator without one. This package is retained as a record
+of available evidence; it does not claim independent review or authorize
+production integration.
 
 ## Review objective and boundaries
 
@@ -13,10 +16,10 @@ sign, decrypt, or verify signatures.
 
 The approved product policy supports PHP 8.0–8.5 on 64-bit PHP only:
 `PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported.
-Do not treat this implementation as authorized for Runtime, Package Loader,
-or Trust Ring use. Do not start Phase 3. Native Sodium remains the intended
-detached-verification backend and its separate strict-key evidence gate is
-unresolved.
+The custom validator remains isolated and is not authorized for Runtime,
+Package Loader, or Trust Ring integration. Do not start Phase 3. Native
+Sodium is the accepted detached-signature verification backend; strict key
+validation is assigned to the separate custom SPP validator.
 
 ## Immutable source identity
 
@@ -251,7 +254,8 @@ counted as Native Sodium.
   deterministic 32-byte values do not escape exceptions. The reviewer should
   assess whether this broad catch obscures internal faults.
 - Benchmarks are local CLI runs only. No FPM/Apache SAPI or independent
-  cryptographic audit has been completed. GitHub Actions run `47515256657`
+  cryptographic audit has been completed. The maintainer waived the external
+  audit requirement and accepts the unaudited-validator risk. GitHub Actions run `47515256657`
   passed its six-version 64-bit matrix at the recorded source revision; it
   does not verify later worktree changes.
 - The current host lists Apache `php_module`, but no HTTP request was used to
@@ -261,15 +265,17 @@ counted as Native Sodium.
   loaded, both required functions are internal and from extension `sodium`,
   both key/signature size constants are 32/64, and
   `SODIUM_LIBRARY_VERSION=1.0.18`. This is CLI evidence only.
-- ADR-003 and ADR-004 remain **Proposed**. Release Engineering ratification
-  and Runtime integration authorization remain independent open gates.
+- ADR-003 and ADR-004 are **Accepted** by the maintainer. External audit and
+  external Release Engineering verification are waived, not completed.
+  Runtime/Trust Ring integration still requires separate implementation
+  authorization.
 - No Runtime/Trust Ring integration, Phase 3 packaging, signing, custom
   signature verification, or encryption was performed.
 
 ## Reviewer checklist
 
-Use the separate
-`CUSTOM-ED25519-INDEPENDENT-REVIEW-CHECKLIST.md`. Reviewers should work from
-the verified digest, reproduce the matrix, inspect the implementation without
-relying on this author's conclusions, and report findings before any
-integration decision.
+The separate `CUSTOM-ED25519-INDEPENDENT-REVIEW-CHECKLIST.md` preserves the
+intended independent review scope. No reviewer was selected, the snapshot was
+not delivered, and no external audit or findings exist. Internal mathematical
+tests, independent affine-oracle comparisons, PHP compatibility tests,
+regression tests, and source review remain the available evidence.

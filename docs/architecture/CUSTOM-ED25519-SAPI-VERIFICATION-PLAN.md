@@ -92,10 +92,9 @@ For customer/hoster verification, compare the CLI probe with an equivalent
 restricted check executed through the site's configured PHP-FPM pool or
 Apache PHP module. Record `PHP_VERSION`, `PHP_INT_SIZE`, `PHP_SAPI`,
 `extension_loaded('sodium')`, and `function_exists()` for
-`sodium_crypto_sign_verify_detached` and
-`sodium_crypto_sign_ed25519_pk_to_curve25519`; verify both functions are
-internal and provided by the `sodium` extension. A command run with CLI PHP
-is not evidence about the web SAPI.
+`sodium_crypto_sign_verify_detached`; verify that function is internal and
+provided by the `sodium` extension. Test the custom SPP validator separately.
+A command run with CLI PHP is not evidence about the web SAPI.
 
 ## Validator checks
 
@@ -117,11 +116,9 @@ In the actual protected-product SAPI, verify all of the following before
 relying on a Sodium API:
 
 - `extension_loaded('sodium') === true`.
-- Both `sodium_crypto_sign_verify_detached` and
-  `sodium_crypto_sign_ed25519_pk_to_curve25519` exist.
-- `ReflectionFunction` reports both functions as internal and provided by the
-  `sodium` extension.
-- Required constants and the minimum linked libsodium version meet ADR-003.
+- `sodium_crypto_sign_verify_detached` exists and `ReflectionFunction`
+  reports it as internal and provided by the `sodium` extension.
+- Required size constants meet ADR-003.
 - The native RFC known-answer test succeeds and altered message/signature
   cases fail.
 - With the native extension absent, startup follows a controlled fail-closed

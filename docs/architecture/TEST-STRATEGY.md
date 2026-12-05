@@ -46,7 +46,8 @@ fail, not skip cryptographic tests.
 - All Runtime Ed25519 verification uses the native PHP Sodium extension; no
   PHP-level, OpenSSL, WordPress compatibility, FFI, or custom fallback exists.
 - Strict trust-key validation is performed separately from detached signature
-  verification and must use the exact Native Sodium path in ADR-003.
+  verification by the custom SPP validator. Native PHP Sodium is the sole
+  detached-signature verification provider.
 - Request-scoped state must not leak between VM executions.
 - Native imports must be allowlisted.
 - Tests must use real source fixtures and inspect actual package bytes.
@@ -71,43 +72,34 @@ that executes protected product code. Record results independently for PHP
 8.0, 8.1, 8.2, 8.3, 8.4, and 8.5. For every version/SAPI combination, verify:
 
 - `extension_loaded('sodium') === true`;
-- `sodium_crypto_sign_verify_detached` and
-  `sodium_crypto_sign_ed25519_pk_to_curve25519` exist, are internal, and
+- `sodium_crypto_sign_verify_detached` exists, is internal, and
   `ReflectionFunction::getExtensionName()` returns `sodium`;
 - `SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES === 32`,
-  `SODIUM_CRYPTO_SIGN_BYTES === 64`, and `SODIUM_LIBRARY_VERSION >= 1.0.18`;
+  `SODIUM_CRYPTO_SIGN_BYTES === 64`;
 - RFC 8032 known-answer verification succeeds; altered message and altered
   signature fail; wrong signature/public-key lengths and malformed inputs
   fail through the controlled diagnostic path;
-- all ADR-004 valid and invalid public-key vectors pass through the exact
-  native key-validation path; and
+- all ADR-004 valid and invalid public-key vectors pass through the custom
+  SPP validator; and
 - all 38 `y=p..2^255-1` encodings with both sign-bit variants, seven
   independently derived mixed-order `P_k=B+kT` vectors, and exact negative-
-  zero/small-order vectors pass/fail through the Native conversion API; and
+  zero/small-order vectors pass/fail through the custom validator; and
 - the Runtime reaches the direct native verifier call with arguments in the
   order signature, message, public key.
 
-The PHP extension does not expose
-`sodium_crypto_core_ed25519_is_valid_point()` in PHP 8.0-8.5 source. The
-candidate validation API is
-`sodium_crypto_sign_ed25519_pk_to_curve25519()`, but its PHP documentation
-describes conversion rather than strict validation. Its use is not approved
-as satisfying ADR-004 until source review and exact-vector execution establish
-canonical encoding, decoding, identity/small-order rejection, and
-prime-order-subgroup membership on every supported native build. No PHP
-validator may emulate an unavailable C API.
+The Native Sodium point-conversion API is historical investigation, not the
+selected strict-validation component. The custom SPP validator handles strict
+key validation separately from detached-signature verification.
 
-The repository's `tests/native-sodium` suite exercises the native conversion
-and detached-verification APIs without adding Runtime code. It passed locally
-on PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13 CLI with 13 tests /
-282 assertions and one accurately reported skip per version: those builds
-still load Native Sodium under `php -n`, so the no-Sodium subprocess case
-cannot execute. The Native Sodium workflow explicitly requests the real
-`sodium` extension and remains a separate, unexecuted GitHub Actions workflow.
-These CLI results do not prove PHP-FPM/Apache availability or close the
-strict-validation ADR-004 gate. The actual website/installer SAPI must be
-checked separately. See `NATIVE-SODIUM-VALIDATION-EVIDENCE.md` for current
-per-version statuses and limitations.
+The repository's `tests/native-sodium` suite exercises native detached
+verification and historical conversion behavior without adding Runtime code.
+It passed in Actions on PHP 8.0–8.5 CLI with 13 tests / 282 assertions and one
+accurately reported skip per version. Custom-validator Actions run
+`47519589856` passed the 64-bit PHP 8.0–8.5 matrix. These CLI results do not
+prove PHP-FPM/Apache/WordPress behavior; actual web-SAPI evidence remains
+unverified where not executed. The maintainer waived independent external
+audit; no audit was performed. See `NATIVE-SODIUM-VALIDATION-EVIDENCE.md` for
+exact results and limitations.
 
 Preflight regression cases must prove:
 

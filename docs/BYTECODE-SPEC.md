@@ -116,9 +116,8 @@ The bytecode representation must preserve PHP scalar typing semantics without re
 `META` must define the product and package identifiers, SPB format and
 bytecode profile versions, minimum and maximum compatible SPP runtime and PHP
 versions, compiler version and build identifier, and required feature
-identifiers. The revised proposed wire encoding is documented in
-`architecture/ADR/ADR-014-SPB-META-SCHEMA.md`; it is not frozen pending final
-approval.
+identifiers. the accepted wire encoding is documented in
+`architecture/ADR/ADR-014-SPB-META-SCHEMA.md`.
 
 The section directory remains in the outer SPB container; it is not duplicated
 in `META`. The bytecode profile version identifies the profile used to
@@ -137,9 +136,9 @@ The accepted canonical transcript in
 every directory entry, the SHA-256 digest of every non-`SIGN` section, and the
 algorithm/key-ID prefix of `SIGN`. The 64-byte signature is excluded; the
 `SIGN` section itself has no digest. Metadata is covered through its section
-digest. ADR-002 is Accepted; package implementation remains gated on ADR-003,
-ADR-004, ADR-014, all other required dependent format decisions, and explicit
-implementation authorization.
+digest. ADR-002, ADR-003, ADR-004, and ADR-014 are Accepted; package
+implementation remains gated on any other required dependent format decisions
+and explicit implementation authorization.
 
 The serialization must have one canonical representation. The runtime
 validates all package structure, including zero padding, and verifies the

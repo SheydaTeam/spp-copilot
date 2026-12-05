@@ -12,8 +12,8 @@ SPB authenticity and integrity require a signing input that has exactly one
 byte representation across build and runtime implementations. ADR-001 fixes
 the 64-byte header, 32-byte directory entries, big-endian integers, ordering,
 and absence of compression. ADR-001 is accepted for the outer-container
-layout. The revised `META` payload schema is proposed in ADR-014 and remains
-an independent approval dependency.
+layout. The revised `META` payload schema is accepted in ADR-014; its approval
+does not authorize implementation.
 
 The Phase 3 requirements select SHA-256 section digests and Ed25519
 signatures. The canonical manifest must bind package metadata and every
@@ -150,8 +150,8 @@ canonical signing input.
   package signature.
 - The signature binds section offsets and lengths but does not authenticate
   zero padding bytes directly; the parser must reject non-zero padding.
-- ADR-014 defines the proposed revised `META` encoding; this ADR authenticates
-  its exact bytes but does not approve that schema.
+- ADR-014 defines the accepted revised `META` encoding; this ADR authenticates
+  its exact bytes but does not independently authorize implementation.
 
 ## Security implications
 
@@ -181,19 +181,19 @@ verified data.
 
 ## Dependencies not waived by this approval
 
-1. ADR-003 remains Proposed. It selects native PHP Sodium as the sole
-   verification backend, pending the Native Sodium compatibility and strict
-   public-key validation evidence and explicit approval.
-2. ADR-004 must approve the 16-byte key ID derivation and prove that IDs map
-   uniquely to runtime trust entries.
-3. ADR-014 remains a separate approval dependency. Acceptance of this
-   signing transcript does not approve the revised metadata schema or
-   authorize implementation.
+1. ADR-003 is Accepted: native PHP Sodium is the sole detached-signature
+   verification provider; the custom SPP validator is the separate strict
+   public-key validation component.
+2. ADR-004 is Accepted and specifies the 16-byte key ID derivation and
+   mapping to runtime trust entries.
+3. ADR-014 is Accepted. Acceptance of this signing transcript and ADR-014
+   does not authorize implementation.
 
 ## Approval gate
 
 This ADR is Accepted. Its approval does not authorize implementation.
-Phase 3 signing or package code must not begin until ADR-003 and ADR-004 and
-all dependent format decisions are approved and implementation is explicitly
-authorized. The parser must validate the complete package structure,
-including all zero-padding constraints, before any bytecode execution.
+Phase 3 signing or package code must not begin until all dependent format
+decisions are approved and implementation is explicitly authorized. The
+parser must validate the complete package structure, including all
+zero-padding constraints, before any bytecode execution. Acceptance of this
+ADR and ADR-003/004/014 does not authorize Phase 3.

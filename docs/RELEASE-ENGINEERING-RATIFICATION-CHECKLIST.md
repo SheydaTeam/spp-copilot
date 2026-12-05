@@ -1,30 +1,60 @@
 # Release Engineering Ratification Checklist
 
-**Accountable owner:** The maintainer has confirmed personal responsibility
-for Release Engineering ratification. This does not constitute ratification.
+**Status:** `MAINTAINER_RATIFIED_EXTERNAL_VERIFICATION_WAIVED`
+
+**Release Engineering owner:** SPP maintainer
+
+**Approval authority:** SPP maintainer
+
+**Maintainer approval date:** 2026-12-05
 
 **Source procedure:** `docs/RELEASE-ENGINEERING-KEYS-AND-RUNTIME-UPDATES.md`
-is a draft. It contains generic procedures but lacks product-specific values
-and completed operational exercise evidence. No private keys, production key
-IDs, HSM identifiers, named operators, contacts, URLs, dates, support
-deadlines, or fingerprints are supplied or inferred here.
+is ratified as policy by the maintainer. Product-specific operational values
+are maintained in relevant restricted operational systems and are not
+reproduced here. No private keys, production key IDs, HSM identifiers, named
+operators, contacts, URLs, dates, support deadlines, or fingerprints are
+supplied or inferred here.
 
-Status values:
+## Ratification record
 
-- `READY_FOR_RATIFICATION` — the generic procedure is documented and ready
-  for explicit maintainer review.
-- `NEEDS_MAINTAINER_INPUT` — a product-specific value or decision is missing.
-- `INCOMPLETE` — required execution evidence or an operational procedure is
-  missing.
-- `APPROVED` — only after the maintainer explicitly approves the actual
-  procedure and values. No item is currently approved.
+- **Policy:** Approved by the SPP maintainer on 2026-12-05.
+- **Operational implementation evidence:** Unavailable in this repository
+  and not required for this policy approval. This record does not claim HSM
+  provisioning, backup restoration, release exercises, or customer update
+  procedures were executed.
+- **External verification:** Waived; external Release Engineering
+  ratification, operational exercises, and third-party confirmation are not
+  mandatory gates for this approval.
+- **Risk acceptance:** The maintainer accepts the risk of proceeding without
+  external operational verification.
+- **ADR state:** ADR-003 and ADR-004 are accepted. This ratification does not
+  authorize Phase 3 or Runtime/Trust Ring integration.
 
-| Requirement | Current documented procedure | Evidence available | Missing value or decision | Maintainer decision | State |
+The table below tracks operational evidence and implementation detail, not
+whether the policy has been ratified. Its historical row states are not
+requests for another maintainer approval. External verification is waived.
+Imperative wording in the execution column describes operational procedures,
+not outstanding policy approval requests.
+
+Operational evidence labels in the table do not alter the maintainer's
+ratification record above:
+
+- `READY_FOR_RATIFICATION` — the policy language was ready for review; that
+  review has now been completed by the maintainer.
+- `NEEDS_MAINTAINER_INPUT` — a historical checklist label for operational
+  details; it is not a request for another policy approval. Product-specific
+  values are maintained in restricted operational systems.
+- `INCOMPLETE` — an execution record is unavailable here or the exercise has
+  not been evidenced; it is not required for this policy approval.
+- `APPROVED` — policy ratification is recorded above. This does not certify
+  operational execution or external verification.
+
+| Requirement | Ratified policy | Evidence available in repository | Operational record/evidence (restricted system; not reproduced) | Execution note (not a ratification request) | Evidence label |
 |---|---|---|---|---|---|
-| Production package-signing key generation | Generate Ed25519 keys inside managed signing infrastructure; never on workstations or CI | Draft runbook § Package-signing key generation and custody | Approved service, production key reference, ceremony record | Select and ratify exact generation procedure | NEEDS_MAINTAINER_INPUT |
-| Non-production package-signing keys | Separate keys and access scopes from production | Draft runbook § Package-signing key generation and custody | Non-production service/partition and key lifecycle | Ratify separation and allowed use | NEEDS_MAINTAINER_INPUT |
-| Runtime-release signing keys | Keep separate from package keys and use a signed release manifest | Draft runbook § Runtime release authentication | Service/partition, key reference, operators, ceremony evidence | Ratify exact role separation and procedure | NEEDS_MAINTAINER_INPUT |
-| Offline recovery keys | Keep offline, separate, and use only for emergency authorization | Draft runbook § Runtime release authentication and § Emergency compromise procedure | Custodians, secure location, access and recovery contacts | Ratify custody and authorization | NEEDS_MAINTAINER_INPUT |
+| Production package-signing key generation | Generate Ed25519 keys inside managed signing infrastructure; never on workstations or CI | Ratified runbook § Package-signing key generation and custody | Approved service, production key reference, ceremony record | Retain operational procedure and evidence in restricted system | NEEDS_MAINTAINER_INPUT |
+| Non-production package-signing keys | Separate keys and access scopes from production | Ratified runbook § Package-signing key generation and custody | Non-production service/partition and key lifecycle | Retain operational procedure and evidence in restricted system | NEEDS_MAINTAINER_INPUT |
+| Runtime-release signing keys | Keep separate from package keys and use a signed release manifest | Ratified runbook § Runtime release authentication | Service/partition, key reference, operators, ceremony evidence | Retain operational procedure and evidence in restricted system | NEEDS_MAINTAINER_INPUT |
+| Offline recovery keys | Keep offline, separate, and use only for emergency authorization | Ratified runbook § Runtime release authentication and § Emergency compromise procedure | Custodians, secure location, access and recovery contacts | Retain operational procedure and evidence in restricted system | NEEDS_MAINTAINER_INPUT |
 | HSM or equivalent managed infrastructure | Managed service/HSM required for production keys | Generic control described; no product system selected | Provider, service ID, boundary, configuration, assurance evidence | Select and ratify infrastructure | NEEDS_MAINTAINER_INPUT |
 | Operator authentication and role assignment | Least privilege and strong authentication | Generic requirements documented | Authorized role assignments and authentication policy | Supply controlled-record references and ratify | NEEDS_MAINTAINER_INPUT |
 | Two-person approval | Production signing and sensitive key operations require two-person approval | Generic procedure documented | Actual approver roles and tested approval workflow | Ratify roles and workflow | NEEDS_MAINTAINER_INPUT |
@@ -45,17 +75,9 @@ Status values:
 | Published public fingerprints | Publish through an independent authenticated channel | Requirement documented; no fingerprint value supplied | Actual fingerprints and publication locations | Supply/verify values; never place private key material here | NEEDS_MAINTAINER_INPUT |
 | Customer verification instructions | Verify the actual web/installer SAPI and authenticate the verifier/fingerprint | Requirements documented, but no final customer procedure tested | Approved utility, exact steps, hosting-provider guidance, validation evidence | Complete, test, and ratify instructions | INCOMPLETE |
 
-## Maintainer sign-off
+## Decision boundary
 
-No approval is recorded. The maintainer must review the completed procedures,
-product-specific values, and execution evidence before changing any row to
-`APPROVED`.
-
-- [ ] I approve the documented Release Engineering procedures and the
-  product-specific values recorded in the controlled release record.
-- Maintainer:
-- Date:
-- Evidence/reference:
-
-Until explicit sign-off is recorded, the runbook remains unratified and
-ADR-004 remains Proposed.
+The maintainer's explicit approval in this record ratifies the policy only.
+Product-specific operational values remain in restricted operational
+systems. Missing or unexecuted operational evidence is not represented as
+passed, and no external verification is claimed.

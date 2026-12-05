@@ -1,9 +1,10 @@
 # ADR-004: Public-Key Distribution and Rotation
 
-- **Status:** Proposed
-- **Decision:** Proposed; Native PHP Sodium is the only permitted verification
-  backend, with provider and Release Engineering evidence still outstanding
+- **Status:** Accepted
+- **Decision:** Trusted public keys require the custom SPP validator; Native
+  PHP Sodium is the sole detached-signature verification provider
 - **Date:** 2026-12-04
+- **Maintainer approval:** 2026-12-05
 - **Scope:** Runtime trust ring, package key identifiers, key rotation,
   compromise response, and offline rollback limitations
 
@@ -38,7 +39,7 @@ authorization, and offline updates—must be verified using the native PHP
 `sodium_crypto_sign_verify_detached($signature, $message, $publicKey)` API
 after the ADR-003 Native Sodium preflight. No fallback provider is permitted.
 
-## Proposed decision
+## Decision
 
 Ship a versioned public-key ring as part of each trusted Runtime bundle.
 Runtime verification never fetches trust material, accepts a key supplied by
@@ -70,8 +71,8 @@ ID is never reassigned to a different public key.
 
 ### Strict Ed25519 public-key validation
 
-Before accepting a ring record, the Runtime validates the raw public key
-without normalizing or repairing it:
+Before accepting a ring record, the custom SPP Ed25519 public-key validator
+validates the raw public key without normalizing or repairing it:
 
 The future Runtime must first verify `PHP_INT_SIZE === 8` in the actual
 execution SAPI before loading the protected artifact, validating the trust
@@ -90,43 +91,32 @@ bytecode. A CLI-only architecture check is insufficient.
 - Invalid, non-canonical, small-order, or non-subgroup encodings are rejected;
   they are not reduced, normalized, or accepted as aliases for another key.
 
-Signature verification success alone does not establish that a trust-ring key
-meets these conditions. Before admitting or using a key, the Runtime must
-validate it through the native PHP
-`sodium_crypto_sign_ed25519_pk_to_curve25519($publicKey)` API and discard the
-conversion output. This candidate validation gate requires linked libsodium
-1.0.18 or later. Version 1.0.16 is insufficient because its subgroup
-predicate only checked whether the multiplied point's X coordinate was zero,
-which does not distinguish the identity from an order-2 point. Version 1.0.18
-checks both X=0 and Y=Z for the identity.
-Official 1.0.20-FINAL, 1.0.21-FINAL, and 1.0.22 tags retain the same `[L]P`
-helper shape. They do not contain the later Divide-and-Pair implementation
-present on libsodium master. This evidence does not justify a 1.0.21 minimum
-or establish complete prime-order subgroup validation in 1.0.21/1.0.22.
-The conversion function itself does not call an explicit canonical-encoding
-predicate; all non-canonical encodings, including the complete y=p..p+18
-range and sign-bit variants, must therefore be rejected by the exact Native
-PHP path on every supported version. Invalid input throws `SodiumException`
-through PHP's native extension wrapper and must cause fail-closed rejection.
-This API is used as the key-validation gate only;
-`sodium_crypto_sign_verify_detached()` remains the only signature verification
-function.
+Signature verification success alone does not establish that a trusted key
+meets these conditions. Every trusted SPB package, Runtime-release, and
+recovery public key MUST pass the custom SPP validator before admission or
+use. The subgroup check is exact `[L]P == identity`, with identity rejection;
+small-order and mixed-order points are rejected. The validator does not
+normalize or repair invalid encodings.
 
-ADR-003 records the exact PHP wrapper and libsodium source paths and the
-available local vector evidence. The complete validation contract must still
-be exercised through the actual native PHP API on every PHP 8.0-8.5 Runtime
-target before ADR-004 acceptance. No custom point decoder or cryptographic
-validator, WordPress compatibility function, OpenSSL, FFI, or alternate
-provider may be introduced. If the Native Sodium API fails any required
-vector on a supported environment, stop and request an explicit architectural
-decision; do not weaken these requirements.
+Native PHP Sodium is reserved for detached-signature verification through
+`sodium_crypto_sign_verify_detached()`. Its point-conversion API is not the
+selected key-validation gate. No `sodium_compat`, Pure-PHP signature
+verification, OpenSSL, FFI, or alternative cryptographic provider is
+permitted. PHP 32-bit is unsupported; supported environments are PHP 8.0–8.5
+on 64-bit PHP, and `PHP_INT_SIZE MUST equal 8.`
+
+The custom validator remains isolated and has not been integrated into the
+Runtime or Trust Ring. Any future integration requires separate
+implementation authorization and the specified Runtime preflight; this ADR
+does not authorize Phase 3.
 
 ### Signing-key generation and custody
 
 SPB package-signing keys are generated separately for production and
 non-production environments using controlled key generation and a
 cryptographically secure random source. Validate its public key under the
-strict rules above through the Native Sodium path before assigning its key ID.
+strict rules above through the custom SPP validator before assigning its key
+ID.
 A package-signing key is never
 reused as a Runtime-release or recovery key.
 
@@ -444,10 +434,9 @@ or Runtime conformance test gates below.
   proving ascending raw-key-ID ordering is accepted and unsorted order rejected.
 - Ed25519 public-key validation vectors for canonical valid keys, non-canonical
   point encodings, invalid points, identity/small-order points, and points
-  outside the prime-order subgroup. Run them through the exact native PHP
-  `sodium_crypto_sign_ed25519_pk_to_curve25519()` path on PHP 8.0-8.5 and
-  ensure invalid ring records fail closed. Do not infer this property from a
-  successful detached signature verification.
+  outside the prime-order subgroup. Run them through the custom SPP validator
+  and ensure invalid ring records fail closed. Do not infer this property
+  from a successful detached signature verification.
 - Valid packages with active and verify-only keys; unknown IDs fail closed.
 - Normal rotation: R1 retains old as active and preloads new as verify-only;
   R2 makes new active and old verify-only; both releases trust both keys.
@@ -483,37 +472,51 @@ or Runtime conformance test gates below.
   encrypted backup restoration under two-person control, and separation of
   package, Runtime-release, and recovery keys.
 
-## Open dependencies before acceptance
+## Implementation dependencies
 
-1. ADR-003 must be explicitly approved after the Native Sodium PHP 8.0-8.5
-   matrix and strict public-key vector evidence are complete. Native Sodium is
-   mandatory and there is no native/fallback equivalence test.
-2. Release Engineering must review and ratify
-   `docs/RELEASE-ENGINEERING-KEYS-AND-RUNTIME-UPDATES.md`, fill its
-   product-specific release-plan values, and provide evidence for authenticated
-   Runtime distribution, offline verification/installation, key custody and
-   recovery, R1/R2 coordination, customer communications, and the support
-   window used to determine when the old key may be removed.
-3. The provider-independent contract checks are present, but implementation-
-   facing tests must exercise Native Sodium valid and malformed public-key
-   handling, canonical ring parser/order enforcement, and actual Runtime
-   compatibility behavior once those components are separately authorized.
-   The tests must not be used to weaken the validation rules.
+1. ADR-003 and ADR-004 are accepted by the maintainer. Acceptance does not
+   implement the Runtime or Trust Ring and does not authorize Phase 3.
+2. The maintainer ratified the documented Release Engineering policy on
+   2026-12-05. Product-specific operational values are maintained in
+   restricted operational systems; no HSM, backup-restore, release, or
+   customer-update exercise is claimed as executed. External operational
+   verification is waived by the maintainer and its risk is accepted.
+3. Ring parser, ordering, rotation, release-authentication, and Runtime
+   compatibility tests are implementation requirements for a separately
+   authorized phase. They have not been represented as completed Runtime
+   tests, and the validation contract must not be weakened.
 
 The custom public-key validator source is isolated and not integrated. Its
 deterministic-key `[L]P` failure was traced to fixed-width field subtraction
 underflow and corrected; local PHP 8.0-8.5 CLI suites and independent
 affine-oracle comparisons pass. Current custom-validator run `47519589856`
 passed all six 64-bit matrix jobs at the recorded commit. The 64-bit
-architecture policy is approved; independent cryptographic review and
-Runtime/trust-ring evidence remain open. It must not be used as a trust-ring
-gate until those gates and separate implementation authorization are
-complete. This implementation status does not alter the strict ADR-004
-contract or authorize Phase 3.
+architecture policy is approved. Independent external audit was waived, not
+completed, and the maintainer accepts the unaudited-validator risk.
+Runtime/Trust Ring integration has not been implemented; the validator must
+remain isolated until separate implementation authorization. This status
+does not alter the strict ADR-004 contract or authorize Phase 3.
 
-## Approval gate
+## Maintainer approval and accepted risk
 
-This ADR remains Proposed until the trust-ring encoding, rotation schedule,
-emergency process, and rollback limitations are explicitly accepted.
-Package verification or signing code must not begin until ADR-001 through
-ADR-004 and ADR-014 are approved and implementation is explicitly authorized.
+The maintainer accepted this ADR on 2026-12-05. The accepted requirements
+include 32-byte raw keys; canonical compressed-point encoding; identity and
+small-order rejection; prime-order subgroup membership; mixed-order
+rejection; exact `[L]P == identity`; no normalization or repair; existing
+key-ID derivation and trust-ring format; active and verify-only semantics;
+R1/R2 rotation; compromise response; offline limitations; and Runtime
+rollback limitations. All trusted SPB, Runtime-release, and recovery public
+keys must pass the custom SPP validator.
+
+Under `EXTERNAL_AUDIT_WAIVED_BY_MAINTAINER`, the maintainer accepts the risk
+of using the custom validator without an independent external cryptographic
+audit. No external audit was performed and there are no external audit
+findings. Internal tests and recorded CI evidence remain the available
+correctness evidence. Release Engineering external verification is waived
+under `MAINTAINER_RATIFIED_EXTERNAL_VERIFICATION_WAIVED`, and its operational
+risk is accepted; this does not claim that operational exercises occurred.
+
+ADR-004 acceptance does not authorize Runtime or Trust Ring integration,
+package signing or verification, or Phase 3. Those activities require
+separate implementation authorization. ADR-014 is Accepted; its acceptance
+does not authorize Phase 3.

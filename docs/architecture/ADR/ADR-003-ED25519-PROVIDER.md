@@ -1,9 +1,10 @@
 # ADR-003: Native PHP Sodium for Ed25519 Verification
 
-- **Status:** Proposed
-- **Decision:** Native PHP Sodium selected by maintainer as the only permitted
-  Runtime verification backend; approval evidence and sign-offs remain open
+- **Status:** Accepted
+- **Decision:** Native PHP Sodium is the sole detached-signature verification
+  provider; custom SPP validation is mandatory for Ed25519 public keys
 - **Evidence reviewed:** 2026-12-04
+- **Maintainer approval:** 2026-12-05
 - **Scope:** Native Ed25519 verification, strict trust-key validation,
   Runtime preflight, and customer PHP extension requirements
 
@@ -22,7 +23,7 @@ extension is a mandatory customer-environment dependency. This does not change
 the PHP 8.0-8.5 target, the no-Composer requirement, or the prohibition on an
 SPP-specific native extension.
 
-## Proposed decision
+## Decision
 
 The Runtime directly invokes the native PHP Sodium APIs. It must not load,
 bundle, or invoke `paragonie/sodium_compat`, `ParagonIE_Sodium_Compat`,
@@ -67,18 +68,14 @@ executes and to every future customer Runtime that includes it.
 
 1. `extension_loaded('sodium')` returns `true`. This distinguishes the native
    PHP extension from a userland compatibility layer.
-2. Both `sodium_crypto_sign_verify_detached` and
-   `sodium_crypto_sign_ed25519_pk_to_curve25519` exist.
-3. `ReflectionFunction` confirms that both functions are internal and report
+2. `sodium_crypto_sign_verify_detached` exists.
+3. `ReflectionFunction` confirms that this function is internal and reports
    extension name `sodium`. `function_exists()` by itself is not evidence of
    the native extension.
 4. `SODIUM_CRYPTO_SIGN_BYTES` and
    `SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES` exist and equal 64 and 32,
    respectively.
-5. `SODIUM_LIBRARY_VERSION` is available and reports libsodium 1.0.18 or
-   later; this proposed minimum is required for the strict public-key validation
-   behavior described below.
-6. A native RFC 8032 known-answer self-test verifies successfully, and its
+5. A native RFC 8032 known-answer self-test verifies successfully, and its
    modified-message counterpart is rejected. Any failure is a preflight
    failure.
 
@@ -101,8 +98,8 @@ PHP-FPM/Apache SAPI is compatible.
 ### Failure and diagnostics
 
 If the extension is absent, any required native function or constant is
-missing, a function is not provided by extension `sodium`, the linked
-libsodium version is too old, or the self-test fails, Runtime must:
+missing, a function is not provided by extension `sodium`, or the self-test
+fails, Runtime must:
 
 - stop the protected execution path before package verification or bytecode
   execution;
@@ -138,17 +135,26 @@ checks pass, SPP calls the native extension directly. Multiple protected
 products and repeated Runtime initialization share the PHP extension but
 must not introduce mutable global provider state.
 
-## Strict Ed25519 trust-key validation
+## Strict Ed25519 public-key validation
 
-ADR-004's strict key requirements remain unchanged. Successful signature
-verification alone is not proof that a trust-ring key satisfies them.
-Before a key is admitted to or used from a trust ring, the Runtime must verify
-that it is exactly 32 bytes and meets all ADR-004 encoding and point
-requirements: canonical compressed encoding, decodable point, non-identity,
-not small order, and membership in the prime-order subgroup. Non-canonical
-aliases must be rejected; no normalization or repair is allowed.
+SPP's custom Ed25519 public-key validator is the required, separate component
+for strict public-key validation. Every trusted SPB package key,
+Runtime-release key, and recovery key must be validated before admission or
+use. It enforces ADR-004's exact 32-byte encoding, canonical compressed-point
+decoding, identity rejection, and exact prime-order subgroup membership by
+checking `[L]P == identity`. Small-order and mixed-order points are rejected;
+invalid encodings are never normalized or repaired. Successful detached
+signature verification does not replace this validation.
 
-The exact PHP API investigation found:
+The custom validator does not sign or verify signatures. The direct Native PHP
+Sodium `sodium_crypto_sign_verify_detached()` call remains solely responsible
+for detached-signature verification. No Sodium conversion API, fallback
+provider, or userland compatibility implementation replaces the custom
+validator.
+
+### Historical Native Sodium conversion investigation
+
+The earlier PHP API investigation found:
 
 - The PHP Sodium extension does **not** expose
   `sodium_crypto_core_ed25519_is_valid_point()` in PHP 8.0-8.5. The libsodium
@@ -160,25 +166,23 @@ The exact PHP API investigation found:
   `sodium_crypto_sign_ed25519_pk_to_curve25519(string $public_key): string`.
   The wrapper requires 32 bytes and throws `SodiumException` when the
   conversion fails. The returned Curve25519 bytes must be discarded; this
-  function is only a candidate trust-key validation gate, not a general
-  validation API by documented contract.
+  function is not selected as SPP's strict public-key validation gate.
 - In the inspected conversion source, the validation sequence calls
   `ge25519_has_small_order()`,
   `ge25519_frombytes_negate_vartime()`, and
   `ge25519_is_on_main_subgroup()`. It does not explicitly call
   `ge25519_is_canonical()`. Therefore source review alone does not establish
-  canonical-input rejection; direct tests must reject all encodings with
-  `y >= p`, negative-zero encodings, and the ADR-004 vectors on every
-  supported native build.
+  canonical-input rejection. This reinforces the separate custom-validator
+  requirement; the conversion API is not the selected key-validation policy.
 - libsodium 1.0.16's `ge25519_is_on_main_subgroup()` returned only whether
   the multiplied point's X coordinate was zero. That does not distinguish
   the identity from an order-2 point, so a mixed-order point whose
   `[L]A` result is order 2 can pass that predicate. Because the conversion
   path uses it, libsodium 1.0.16 is not an acceptable minimum.
 - libsodium 1.0.18 checks both X=0 and Y=Z after multiplication, identifying
-  the identity rather than any point with X=0. The proposed minimum is
-  therefore raised to 1.0.18. This remains a proposed requirement pending
-  actual matrix execution and exact validation-vector evidence.
+  the identity rather than any point with X=0. The historical candidate-path
+  analysis therefore used 1.0.18 as a floor.
+  This does not make the conversion path the selected validator.
 - Official 1.0.20-FINAL, 1.0.21-FINAL, and 1.0.22 tags were inspected and
   still use the older `[L]P.X`/`[L]P.Y=[L]P.Z` shape. The 1.0.21 tag is not
   a source-level strict-validation fix. libsodium master contains a later
@@ -223,41 +227,40 @@ On the available local PHP 8.5.13 CLI with native Sodium and
   modified messages/signatures, non-canonical R/S encodings, wrong lengths,
   and the tested invalid public keys.
 
-This is one local PHP/libsodium run, not the PHP 8.0-8.5 compatibility
-matrix, not a substitute for testing the selected production builds, and not
-an independent cryptographic audit. The repository has no PHP-level point
-addition API with which to construct a dedicated mixed-order vector; the
-existing canonical non-prime-subgroup vector is tested, while a distinct
-mixed-order fixture and all-version execution remain open evidence. See the
-evidence report for exact results and limitations.
+This historical Native conversion evidence is not a PHP 8.0–8.5 web-SAPI
+matrix and is not an independent cryptographic audit. It is not the selected
+custom validator's implementation or evidence for its subgroup operation.
+The custom validator's internal test and oracle evidence is recorded below
+and in the review package; the maintainer separately accepts the risk that no
+independent external cryptographic audit was performed.
 
-The local PHPUnit harness passed 13 tests / 282 assertions. Its no-Sodium
-subprocess case was skipped because the available PHP build loads Sodium even
-with `php -n`. GitHub Actions run `47429039053` failed: PHP 8.0-8.3 could not
-install the locked dependencies because `doctrine/instantiator` 2.2.0 requires
-PHP `^8.4`, while PHP 8.4 and 8.5 each failed the required no-Sodium
-subprocess test. No job passed. The harness is not a Runtime or WordPress
-integration test. No production preflight, package verification, or bytecode
-execution path exists to test.
+The historical Native Sodium workflow run `47429039053` failed before the
+dependency and no-Sodium test fixes. The current Actions run
+`47519589850` passed PHP 8.0–8.5 at commit
+`66bf7e710bde4b38343425170e6c4425cd767e73`, with 13 tests / 282 assertions
+and one no-Sodium subprocess skip per version. The harness is not a Runtime
+or WordPress integration test. No production preflight, package verification,
+or bytecode execution path exists to test. The maintainer accepts the
+remaining gap; no unexecuted Runtime or SAPI test is represented as passed.
 
-## libsodium minimum and PHP compatibility
+## Native Sodium compatibility evidence
 
-The proposed minimum linked libsodium version is 1.0.18. Version 1.0.16's
-subgroup helper is insufficient for the strict contract. The exact deployed
-extension must also expose the PHP APIs and size constants checked by
-preflight.
+The current CI environments reported libsodium 1.0.18. This is recorded
+environment evidence, not a normative minimum: libsodium point-conversion
+behavior is not part of this ADR's accepted key-validation architecture.
+The exact deployed PHP process must expose the native detached-verification
+API and required size constants.
 
-PHP's official function reference lists the PHP Sodium APIs used here for PHP
-8; the source for every PHP 8.0-8.5 branch contains both
-`sodium_crypto_sign_verify_detached` and
-`sodium_crypto_sign_ed25519_pk_to_curve25519`. Source/API availability is not
-execution evidence. Hosting providers may omit or disable the extension, and
-bundling Sodium with a PHP distribution does not prove that the selected
-website SAPI loads it.
+PHP's official function reference lists the Sodium API used here for PHP 8;
+the source for every PHP 8.0-8.5 branch contains
+`sodium_crypto_sign_verify_detached`. Source/API availability is not execution
+evidence. Hosting providers may omit or disable the extension, and bundling
+Sodium with a PHP distribution does not prove that the selected website SAPI
+loads it.
 
 | PHP | Required environment evidence | Status in this review |
 |---|---|---|
-| 8.0 | Native extension in target SAPI; APIs/constants; libsodium >=1.0.18; RFC 8032 and malformed-input tests; strict-key vectors; exact Runtime path | Actions run `47519589850`: CLI suite passed (13 tests / 282 assertions; one no-Sodium subprocess skip), Linux x86_64, `PHP_INT_SIZE=8`, libsodium 1.0.18. Actual Runtime and website SAPI remain untested |
+| 8.0 | Native extension in target SAPI; verification API/constants; RFC 8032 and malformed-input tests; exact Runtime path | Actions run `47519589850`: CLI suite passed (13 tests / 282 assertions; one no-Sodium subprocess skip), Linux x86_64, `PHP_INT_SIZE=8`, libsodium 1.0.18. Actual Runtime and website SAPI remain untested |
 | 8.1 | Same evidence as PHP 8.0 | Same current Actions result and limits |
 | 8.2 | Same evidence as PHP 8.0 | Same current Actions result and limits |
 | 8.3 | Same evidence as PHP 8.0 | Same current Actions result and limits |
@@ -314,7 +317,12 @@ No replacement fallback is introduced.
 - Strict public-key validation remains a separate required gate before
   detached signature verification.
 
-## Tests required before approval
+## Runtime requirements and evidence boundary
+
+The following items define future Runtime implementation verification; they
+were not prerequisites to this ADR's acceptance and have not all been
+executed because the Runtime verification path is not implemented. Do not
+claim an absent SAPI or Runtime test passed.
 
 For each PHP version 8.0-8.5, test the actual Runtime code path and record
 each result independently:
@@ -323,12 +331,12 @@ each result independently:
 - prove both APIs are internal extension functions whose extension name is
   exactly `sodium`;
 - prove required key/signature size constants are present and equal 32/64;
-- prove the reported linked libsodium version is at least 1.0.18;
+- record the linked libsodium version as environment evidence, not as the
+  selected strict-key validation policy;
 - run RFC 8032 known-answer vectors, invalid signature, modified message,
   wrong signature/public-key lengths, and malformed input cases;
-- run every positive and negative ADR-004 public-key vector through
-  `sodium_crypto_sign_ed25519_pk_to_curve25519()` and the exact Runtime key
-  admission path;
+- run every positive and negative ADR-004 public-key vector through the custom
+  SPP validator and exact Runtime key-admission path;
 - verify the package verifier calls
   `sodium_crypto_sign_verify_detached($signature, $message, $publicKey)` and
   no alternate provider;
@@ -354,24 +362,33 @@ protected products sharing the native extension, and repeated Runtime
 initialization. Tests must not depend on WordPress's internal compatibility
 package.
 
-## Open dependencies before acceptance
+## Maintainer approval and accepted risk
 
-1. Complete the Native Sodium execution and strict-key validation matrix on
-   PHP 8.0-8.5 in the actual supported Runtime/SAPI environments.
-2. Confirm production hosting requirements and provide customer-facing
-   preflight and remediation instructions.
-3. Complete Native Sodium performance measurements and record product
-   release-engineering sign-off.
-4. ADR-004 must remain Proposed until the strict key-validation matrix and
-   its declared release-engineering dependencies are closed.
+The maintainer accepted this ADR on 2026-12-05. The accepted architecture is:
 
-## Approval gate
+- Native PHP Sodium is the only detached Ed25519 signature-verification
+  provider.
+- The custom SPP Ed25519 public-key validator is a separate strict-validation
+  component for all trusted SPB, Runtime-release, and recovery keys.
+- `sodium_compat`, Pure-PHP signature verification, OpenSSL, FFI, and all
+  alternative providers are prohibited.
+- Supported PHP versions are 8.0–8.5, 64-bit only;
+  `PHP_INT_SIZE MUST equal 8.`
+- Encryption remains disabled for MVP.
 
-This ADR remains Proposed. Native PHP Sodium is the maintainer-selected
-direction, not an accepted implementation contract until the required
-evidence and explicit approval are complete. No Runtime verifier,
-preflight, package parser, trust-ring parser, or Phase 3 functionality is
-authorized by this revision. Encryption remains disabled.
+The maintainer explicitly accepts that the custom validator has not received
+an independent external cryptographic audit under status
+`EXTERNAL_AUDIT_WAIVED_BY_MAINTAINER`, and that PHP-FPM, Apache, and WordPress
+SAPI evidence is incomplete where not actually executed. External audit and
+external deployment verification are waived as prerequisites; this is risk
+acceptance, not evidence that an audit or those tests occurred. The current
+isolated tests and PHP CLI compatibility evidence remain the evidence
+actually available. Release Engineering ratification is recorded separately
+in the runbook and checklist.
+
+This ADR does not implement a Runtime verifier or preflight and does not
+authorize Phase 3 or Runtime/Trust Ring integration. Those require separate
+implementation authorization. Encryption remains disabled.
 
 The maintainer-authorized custom public-key validator remains a separate
 component. Native PHP Sodium is the sole detached-signature backend. The
@@ -381,7 +398,7 @@ corrected; local PHP 8.0-8.5 CLI regression/oracle tests now pass. Current
 GitHub Actions run `47519589856` passed the six-version 64-bit custom matrix
 at source commit `66bf7e710bde4b38343425170e6c4425cd767e73`. The separate
 Native Sodium API suite passed run `47519589850` on the same commit. Actual
-Runtime/SAPI evidence and independent cryptographic review remain open. The
-architecture policy is explicitly
-approved, but this does not change this ADR's Proposed status, establish the
-Native Sodium strict-key contract, or authorize Runtime trust-ring integration.
+Runtime/SAPI evidence remains incomplete and no independent external
+cryptographic audit was performed. The maintainer accepts those risks under
+this Accepted ADR; this does not claim unrun tests or authorize Runtime
+trust-ring integration.

@@ -17,11 +17,10 @@ skipped without excluding them from package authentication.
 The Phase 3 prompt supplied the header and directory layout, section ordering,
 limits, and padding requirements below. The header's reserved field has been
 increased to 20 bytes to make the specified 64-byte header total consistent.
-This ADR records the profile as a proposal; no package implementation is
-authorized until the ADR is approved and its remaining open questions are
-resolved.
+This ADR records the accepted outer-container profile. It does not authorize
+package implementation, which still requires explicit authorization.
 
-## Proposed decision
+## Decision
 
 Use an uncompressed SPB 1.0 container with a fixed-width, big-endian header
 and fixed-size section directory entries. The reader validates the complete
@@ -30,7 +29,7 @@ bytecode validation.
 
 ### Header
 
-The proposed header size is exactly 64 bytes. All integer fields are unsigned
+The header size is exactly 64 bytes. All integer fields are unsigned
 big-endian.
 
 | Field | Width | Proposed value or constraint |
@@ -138,20 +137,19 @@ The Runtime requires the native PHP Sodium extension. It calls
 `sodium_crypto_sign_verify_detached()` directly and fails closed if Native
 Sodium is unavailable or fails its preflight. There is no bundled PHP,
 OpenSSL, WordPress compatibility, or other verification fallback.
-ADR-003 remains Proposed pending its PHP 8.0-8.5 evidence and explicit
-approval. ADR-004 must freeze public-key records and rotation details for the
-embedded key ring; its strict Ed25519 public-key validation requirements are
-not weakened by this provider selection.
+ADR-003 and ADR-004 are Accepted by the maintainer. Native PHP Sodium is the
+sole detached-signature provider, and the custom SPP validator is the
+separate strict public-key validation component. Their acceptance does not
+authorize implementation or Phase 3.
 
 ### Metadata location
 
 The 64-byte header does not carry product identifiers, package UUID,
-runtime/PHP compatibility ranges, or a signing key identifier. The proposal
-places product/package/runtime/PHP metadata in `META` and signing algorithm
-and key identifier in `SIGN`. Their exact serialization and validation rules
-must be specified in the relevant package/signing ADRs. This differs from
-the conceptual header field list in `BYTECODE-SPEC.md` §3, which must be
-reconciled before this ADR is accepted.
+runtime/PHP compatibility ranges, or a signing key identifier. Product,
+package, runtime, and PHP metadata are specified in the accepted ADR-014
+`META` schema; signing algorithm and key identifier are specified in `SIGN`.
+The conceptual header field list in `BYTECODE-SPEC.md` §3 is superseded by
+these accepted format decisions.
 
 ## Alternatives considered
 
@@ -184,29 +182,26 @@ Unknown optional sections remain authenticated even when skipped. Structural
 validity and a valid signature establish package integrity/authenticity, not
 execution safety or authorization.
 
-## Open dependencies before package implementation
+## Dependent decisions and implementation boundary
 
-1. **Metadata schema:** ADR-014's prior revision was approved, but its revised
-   version encoding and compiler build-ID rules are Proposed pending review.
+1. **Metadata schema:** The current revised ADR-014, including its
+   three-component version encoding and deterministic compiler build ID, is
+   Accepted by the maintainer on 2026-12-05.
 2. **Signature transcript:** ADR-002 is Accepted and includes the exact
    `SIGN` directory entry and its 18-byte algorithm/key-ID prefix, excluding
    only the 64-byte signature.
-3. **Provider and trust store:** ADR-003 and ADR-004 remain Proposed. They
-   must specify the exact reviewed PHP verifier version, strict public-key
-   validation, Runtime release authentication, and public-key record/rotation
-   formats before reader implementation.
+3. **Provider and trust store:** ADR-003 and ADR-004 are Accepted. These
+   accepted decisions and ADR-014 do not authorize reader implementation.
 
-The proposal resolves section identifiers to four uppercase ASCII letters,
+The decision resolves section identifiers to four uppercase ASCII letters,
 digits, or underscores; uses the section-presence policy from
 `BYTECODE-SPEC.md` §4; and permits empty sections only when the corresponding
-payload schema accepts them. These are normative parts of this proposed ADR,
+payload schema accepts them. These are normative parts of this accepted ADR,
 not independent implementation choices.
 
 ## Approval gate
 
-ADR-001 is Accepted for the outer-container layout only. The remaining
-dependencies above must be resolved in their respective ADRs before package
-construction or parsing code begins. This acceptance does not authorize
-implementation; Phase 3 package code must not begin before ADR-003 and ADR-004
-are also approved, along with ADR-014 and all other required dependent format
-decisions, and implementation is explicitly authorized.
+ADR-001 is Accepted for the outer-container layout only. ADR-002, ADR-003,
+ADR-004, and ADR-014 are accepted; their acceptance does not authorize
+implementation. Phase 3 package code must not begin until any other required
+dependent decisions are approved and implementation is explicitly authorized.

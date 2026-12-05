@@ -1,19 +1,24 @@
 # Release Engineering: Signing-Key Custody and Runtime Updates
 
-- **Status:** Draft; Release Engineering review and ratification required
-- **Date:** 2026-12-04
+- **Status:** `MAINTAINER_RATIFIED_EXTERNAL_VERIFICATION_WAIVED`
+- **Date:** 2026-12-05
+- **Release Engineering owner:** SPP maintainer
+- **Approval authority:** SPP maintainer
 - **Applies to:** ADR-004 package-signing keys and authenticated Runtime releases
-- **Approval effect:** None. This draft does not approve ADR-003/004 or authorize
-  Phase 3 implementation or release signing.
+- **Approval effect:** The maintainer has ratified the documented policy and
+  accepted the risk of proceeding without external operational verification.
+  This does not claim that operational exercises have been executed or
+  authorize Phase 3 implementation or release signing.
 
 ## Purpose and current limitations
 
-This runbook turns the proposed ADR-004 key custody, Runtime authenticity,
-offline update, and rotation requirements into release procedures. It is not
-evidence that the organization has selected an HSM, named custodians, chosen
-distribution channels, or completed a rotation. Release Engineering must
-replace the outstanding release-plan fields below with approved product
-values before R1.
+This runbook records the ratified ADR-004 key custody, Runtime authenticity,
+offline update, and rotation policy. Product-specific operational values are
+maintained in the relevant restricted operational systems and are not
+reproduced here. This repository does not establish that an HSM was
+provisioned, custodians were named, channels were exercised, or a rotation
+was completed. Operational evidence was unavailable or is not required for
+this policy approval; external operational verification is waived.
 
 The package trust ring is delivered only inside an authenticated Runtime
 bundle. Package-signing, Runtime-release, and offline-recovery keys are
@@ -39,11 +44,10 @@ $publicKey)` API after the ADR-003 preflight. The PHP `sodium` extension must
 be loaded in the actual SAPI running that verifier. Native Sodium may be
 compiled into PHP or loaded as a shared extension. WordPress's compatibility
 layer, Composer packages, OpenSSL, and every other fallback are prohibited;
-the verifier must fail closed if native preflight fails. Trust-ring keys must
-also pass ADR-004's strict validation through the specified native
-`sodium_crypto_sign_ed25519_pk_to_curve25519()` path. No installer or recovery
-utility is exempt from these requirements. The proposed minimum linked
-libsodium version is 1.0.18; a lower version must fail the preflight.
+the verifier must fail closed if native preflight fails. Every trusted package, Runtime-release, and recovery public key must pass the
+custom SPP validator, including its canonical encoding and exact subgroup
+checks. No installer or recovery utility is exempt. Native Sodium is used
+only for detached-signature verification.
 
 ## Roles and separation of duties
 
@@ -138,9 +142,8 @@ in the PHP SAPI that performs verification, run the ADR-003 preflight, and
 use the direct native PHP verification API. A successful CLI check does not
 prove that a web or installer SAPI has the extension enabled or is 64-bit.
 Deployment verification must check the actual web/installer SAPI's PHP
-version, `PHP_INT_SIZE`, Native Sodium extension status, and required native
-availability and origins of `sodium_crypto_sign_verify_detached` and
-`sodium_crypto_sign_ed25519_pk_to_curve25519`. Ask the hosting provider to
+version, `PHP_INT_SIZE`, and Native Sodium extension status, including native
+availability and origin of `sodium_crypto_sign_verify_detached`. Ask the hosting provider to
 verify the PHP-FPM pool or Apache module that serves the site; a separate CLI
 binary does not establish the website's configuration. Do not publish `phpinfo()`
 output; use a restricted temporary diagnostic or provider-side check and
@@ -259,22 +262,27 @@ Before publication, retain in the controlled release record:
 - For emergency actions: incident approval, affected key/package inventory,
   recovery-key use if applicable, and customer communication evidence.
 
-## Release Engineering sign-off required
+## Maintainer ratification
 
-This draft is not yet a completed Release Engineering deliverable. Before
-ADR-004 can be accepted, Release Engineering must review and ratify this
-procedure, fill in controlled product-specific values for HSM/service,
-authorized roles, distribution and fingerprint channels, verification utility,
-support policy, and customer communication paths, and provide evidence that
-the procedures can be executed. The maintainer must separately close ADR-003
-provider validation and the ADR-004 implementation-facing test requirements.
+The SPP maintainer ratified this policy on 2026-12-05 with status
+`MAINTAINER_RATIFIED_EXTERNAL_VERIFICATION_WAIVED`. External Release
+Engineering ratification, operational exercises, and third-party confirmation
+are waived as prerequisites. The maintainer accepts the associated risk.
+Product-specific values are maintained in restricted operational systems;
+their omission here does not imply they are public or may be invented.
 
-The following ratification items have no product-specific values or execution
-evidence in this repository. Release Engineering owns the operational
-decisions; Security/key custodians own the key/HSM evidence; Product Support
-owns customer cohort and communications; the maintainer owns ADR approval.
+No evidence is claimed for HSM provisioning, backup restoration, release
+exercises, or customer update procedures unless separately recorded in those
+systems. ADR-003 and ADR-004 are accepted. Their acceptance does not authorize
+Phase 3 or Runtime integration.
 
-| Outstanding item | Responsible decision owner | Evidence required before ratification |
+The following operational implementation records are not reproduced here.
+They are maintained in restricted operational systems. Release Engineering
+owns the operational decisions; Security/key custodians own the key/HSM
+evidence; Product Support owns customer cohort and communications. They are
+not prerequisites to this policy ratification.
+
+| Operational area | Responsible decision owner | Operational records/evidence for execution |
 |---|---|---|
 | Package-signing key ceremony, generation service, production/non-production separation, custody roles, and approval procedure | Release Engineering and Security/key custodians | Approved service/HSM identifiers, role assignments in the controlled record, ceremony procedure and completed evidence |
 | Runtime-release key generation and custody | Release Engineering and Security/key custodians | Separate service/partition, authorized operators/approvers, and ceremony evidence |
@@ -286,5 +294,7 @@ owns customer cohort and communications; the maintainer owns ADR approval.
 | Emergency compromise response | Security/key custodians and Release Engineering | Product incident contacts, emergency approval authority, recovery-key use procedure, publication channels, and exercise evidence |
 | Published key fingerprints and customer verification instructions | Release Engineering | Actual fingerprints, independently authenticated publication locations, and validated instructions for online/offline customers |
 
-No values, dates, fingerprints, named people, or sign-offs are inferred by
-this draft. Successful local Sodium tests do not ratify the runbook.
+No HSM identifiers, operator identities, private/public key material,
+fingerprints, passwords, contacts, URLs, release dates, support deadlines, or
+completed exercise results are published or inferred here. Successful local
+Sodium tests are not operational verification.

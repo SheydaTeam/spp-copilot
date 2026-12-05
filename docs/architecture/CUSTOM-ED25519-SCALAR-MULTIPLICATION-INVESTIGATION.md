@@ -292,14 +292,15 @@ earlier `CUSTOM-ED25519-INDEPENDENT-REVIEW-PACKAGE.md` is historical.
 
 - The 190 independent field cases and selected group/scalar properties are
   strong regression evidence, not exhaustive proof over all field elements.
-- GitHub Actions run `47515256657` passed its six-version 64-bit matrix at
-  the recorded source revision; the updated workflow changes have not run
-  remotely. Supported deployment SAPIs remain unverified.
+- GitHub Actions run `47519589856` passed the six-version 64-bit matrix at
+  the recorded source revision. Supported deployment SAPIs remain unverified.
 - No 32-bit runtime was tested because PHP 32-bit is unsupported.
-- No independent cryptographic security audit has occurred.
-- Native Sodium strict-key validation evidence remains a separate unresolved
-  question. This component remains isolated and is not integrated into
-  Runtime, Package Loader, or trust rings.
+- The maintainer waived independent external cryptographic audit under
+  `EXTERNAL_AUDIT_WAIVED_BY_MAINTAINER` and accepts the unaudited-validator
+  risk. No audit was performed and there are no external findings.
+- Native Sodium is the sole detached-signature provider; this custom
+  validator is the separate strict key-validation component. It remains
+  isolated and is not integrated into Runtime, Package Loader, or trust rings.
 
 Final status:
-`CUSTOM_VALIDATOR_CORRECTNESS_CONFIRMED_PENDING_COMPATIBILITY`.
+`CUSTOM_VALIDATOR_IMPLEMENTED_TESTS_PASS`.

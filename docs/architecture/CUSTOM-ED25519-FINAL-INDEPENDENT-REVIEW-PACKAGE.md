@@ -1,6 +1,8 @@
 # Custom Ed25519 Final Independent Review Package
 
-**Status:** Snapshot prepared for handoff; not delivered; review not started.  
+**Status:** `EXTERNAL_AUDIT_WAIVED_BY_MAINTAINER`; snapshot retained as a
+historical handoff record. No independent audit occurred.
+
 **Preparation date:** 2026-12-05  
 **Base Git commit:** `66bf7e710bde4b38343425170e6c4425cd767e73`  
 **Snapshot directory:** `docs/architecture/review-snapshots/ed25519-final-66bf7e710bde4b38343425170e6c4425cd767e73/`  
@@ -185,23 +187,19 @@ exception or finding must be recorded before delivery.
 
 ## Independent reviewer handoff
 
-The reviewer must be independent of the implementation author and must
-examine the exact manifest-identified snapshot. Review fixed-limb arithmetic
-and bounds, carry/underflow behavior, canonical decoding and negative zero,
-point formulas/invariants, exact `[L]P`, small- and mixed-order rejection,
-oracle independence, PHP integer semantics and PHP 8.0–8.5 evidence,
-resource/error behavior, Native Sodium integration boundaries, and
-64-bit-only enforcement. The detailed checklist is included in the snapshot.
-
-The reviewer must report the snapshot digest, commit and worktree identity,
-findings/severity, required corrections, remediation evidence, and one
-disposition: `APPROVED`, `APPROVED_WITH_LIMITATIONS`, `REVISIONS_REQUIRED`,
-or `REJECTED`. No reviewer has been named, the package has not been delivered,
-and no review has started. No audit or approval is claimed.
+The preserved review checklist records the intended scope: fixed-limb
+arithmetic and bounds, carry/underflow behavior, canonical decoding and
+negative zero, point formulas/invariants, exact `[L]P`, small- and mixed-order
+rejection, oracle independence, PHP integer semantics and PHP 8.0–8.5
+evidence, resource/error behavior, Native Sodium boundaries, and 64-bit-only
+enforcement. No reviewer has been named, the package has not been delivered,
+and no review has started. No independent audit, findings, or approval is
+claimed.
 
 ## Handoff boundary
 
-This package does not authorize Runtime or Trust Ring integration, Phase 3,
-custom detached-signature verification, encryption, or a change to any ADR
-approval status. Native PHP Sodium remains the only detached-signature
-backend. Encryption remains disabled.
+The maintainer waived the independent external audit prerequisite and accepts
+the unaudited-validator risk. External audit was waived, not completed. This
+package does not authorize Runtime or Trust Ring integration, Phase 3,
+custom detached-signature verification, or encryption. Native PHP Sodium
+remains the only detached-signature backend. Encryption remains disabled.

@@ -157,31 +157,29 @@ multi-backend interface.
 
 The mandatory preflight must check `extension_loaded('sodium')`, required
 native functions and their `ReflectionFunction` extension origin, key and
-signature size constants (32 and 64 bytes), and
-`SODIUM_LIBRARY_VERSION >= 1.0.18`. It must also run the specified native
-known-answer self-test. A `function_exists()` check alone is not sufficient.
+signature size constants (32 and 64 bytes), and the specified native
+known-answer self-test. `sodium_crypto_sign_verify_detached()` must be
+provided by the native `sodium` extension. A `function_exists()` check alone
+is not sufficient. The CI-observed libsodium version is evidence, not a
+strict-key validation requirement.
 The preflight runs in the actual website SAPI before signature verification
 or bytecode execution. The standard diagnostic is
 `SPP-RT-CRYPTO-NATIVE-SODIUM-REQUIRED`.
 
-PHP's `sodium_crypto_sign_verify_detached()` does not by itself prove that
-a trust-ring key satisfies ADR-004's strict encoding and prime-order subgroup
-requirements. Before a trust key is admitted or used, call the native
-`sodium_crypto_sign_ed25519_pk_to_curve25519($publicKey)` validation path,
-discard its conversion output, and reject on failure. This is permitted only
-with libsodium >=1.0.18. The earlier 1.0.16 subgroup helper did not
-distinguish the identity from an order-2 result. The conversion API does not
-call an explicit canonical-encoding predicate, so every ADR-004 and boundary
-vector must pass on the actual Native PHP path before acceptance. Do not add a
-custom point decoder or infer key validity from a successful signature.
+Successful detached-signature verification does not establish that a
+trust-ring key meets ADR-004's strict encoding and prime-order subgroup
+requirements. Every trusted SPB package, Runtime-release, and recovery key
+must pass the custom SPP Ed25519 public-key validator before admission or use.
+It requires canonical compressed-point decoding, identity rejection, and
+exact `[L]P == identity` subgroup validation, rejecting small-order and
+mixed-order points without normalizing or repairing invalid encodings.
 
-This conversion route remains an unverified candidate, not an accepted
-production implementation: the PHP extension does not expose
-`sodium_crypto_core_ed25519_is_valid_point()`, and the Native Sodium
-PHP 8.0-8.5 workflow and actual customer-SAPI matrix have not run. Local
-PHP 8.5 CLI vector results do not prove PHP-FPM, Apache, or WordPress
-interoperability. Phase 3 remains blocked until the strict contract is
-independently evidenced and the ADRs are explicitly approved.
+The custom validator remains isolated and is not integrated into Runtime or
+Trust Ring. This specification does not implement that integration or start
+Phase 3. ADR-003 and ADR-004 are accepted by the maintainer; independent
+external audit was waived, not completed, and the maintainer accepts the
+unaudited-validator risk. Actual PHP-FPM, Apache, and WordPress SAPI evidence
+remains unverified where not executed.
 
 Native Sodium may be compiled into PHP or loaded as a shared extension. A
 hosting provider may omit or disable it; in that case SPP must fail closed

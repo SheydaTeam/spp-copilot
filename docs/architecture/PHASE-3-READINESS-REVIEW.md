@@ -1,8 +1,15 @@
 # Phase 3 Readiness Review
 
-**Review date:** 2026-12-05  
-**Base Git commit for current CI:** `66bf7e710bde4b38343425170e6c4425cd767e73`  
+**Review date:** 2026-12-05
+
+**Base Git commit for current CI:** `66bf7e710bde4b38343425170e6c4425cd767e73`
+
 **Phase 3 implementation:** Not started or authorized
+
+**External audit:** `EXTERNAL_AUDIT_WAIVED_BY_MAINTAINER`; no audit occurred.
+
+**Release Engineering:** `MAINTAINER_RATIFIED_EXTERNAL_VERIFICATION_WAIVED`;
+policy ratified by maintainer on 2026-12-05.
 
 ## A. Custom validator
 
@@ -43,8 +50,9 @@ tests / 103 assertions; Phase 3 specification suite 3 tests / 18 assertions.
 - Native PHP Sodium is the only permitted detached-signature verification
   backend. `sodium_compat`, OpenSSL, FFI, and other fallback providers remain
   prohibited.
-- The custom validator is required for strict public-key validation but
-  remains isolated and unaudited.
+- The custom validator is required for strict public-key validation and
+  remains isolated. Independent external audit was waived, not completed;
+  the maintainer accepts the unaudited-validator risk.
 - Encryption remains disabled.
 - No Runtime preflight, Trust Ring integration, package signing/verification,
   or Phase 3 implementation was added.
@@ -55,38 +63,43 @@ tests / 103 assertions; Phase 3 specification suite 3 tests / 18 assertions.
 |---|---|---|
 | ADR-001 | Accepted; outer-container layout only | Does not authorize implementation |
 | ADR-002 | Accepted | Canonical transcript decision; does not authorize implementation |
-| ADR-003 | Proposed | Native Sodium CLI matrix passed. Actual customer-SAPI/Runtime preflight evidence, independent validator review, deployment constraints, performance decision, and explicit maintainer approval remain |
-| ADR-004 | Proposed | Isolated strict validator tests pass; independent review, Trust Ring design/integration-facing tests after separate authorization, Release Engineering ratification, and explicit maintainer approval remain |
+| ADR-003 | Accepted by maintainer on 2026-12-05 | Native PHP Sodium is the sole detached-signature provider; custom SPP validator is the strict public-key validation component. Unrun Runtime/SAPI tests remain unverified |
+| ADR-004 | Accepted by maintainer on 2026-12-05 | Key validation, trust ring, rotation, compromise response, offline/rollback requirements accepted; integration-facing Runtime tests remain future work |
 | ADR-005 | Proposed | Encryption disabled; no encryption implementation |
 | ADR-009 | Proposed | PHP version/architecture evidence does not change its status |
 | ADR-011 | Proposed | Runtime packaging remains unimplemented |
 | ADR-012 | Proposed | No diagnostic registration or Runtime preflight was implemented |
 | ADR-013 | Accepted | Does not authorize Phase 3 |
-| ADR-014 | Proposed | Revised schema still requires explicit maintainer review/approval |
+| ADR-014 | Accepted by maintainer on 2026-12-05 | Complete revised specification accepted, including corrected CBM and 148-byte META fixtures; does not authorize implementation |
 
-No ADR status was changed by this preparation.
+ADR-003/004/014 acceptance does not authorize implementation. No required
+Phase 3 architecture ADR approval remains open. Separate maintainer
+implementation authorization is still required.
 
 ## D. Release Engineering
 
-The maintainer confirmed personal responsibility for Release Engineering
-ratification. The runbook remains a draft. The new
-`docs/RELEASE-ENGINEERING-RATIFICATION-CHECKLIST.md` identifies documented
-generic procedures, missing product-specific values, and missing exercise
-evidence. No item is marked `APPROVED`; explicit maintainer sign-off remains
-required.
+The maintainer ratified the Release Engineering policy on 2026-12-05 and
+accepts the risk of proceeding without external operational verification.
+External verification is waived. Product-specific operational values are
+maintained in restricted operational systems. Operational evidence is
+unavailable in this repository or not required for this approval; no HSM,
+backup-restoration, release, or customer-update exercise is claimed as
+executed.
 
 ## E. Independent review
 
-The maintainer approved proceeding with independent review. The final
-manifest-bound snapshot and reviewer handoff have been prepared, but no
-reviewer identity or delivery receipt is recorded. Review has not started;
-no findings, remediation evidence, or final approval have been received.
-This preparation is not an audit.
+The maintainer waived the independent external cryptographic audit
+prerequisite under `EXTERNAL_AUDIT_WAIVED_BY_MAINTAINER` and accepts the risk
+of using the unaudited validator. The manifest-bound snapshot and historical
+handoff records remain preserved. No reviewer was selected, no review started,
+and no external audit or findings exist. The waiver is not an audit result.
 
 ## F. Final readiness status
 
-`BLOCKED_BY_MULTIPLE_GATES`
+`READY_FOR_MAINTAINER_PHASE_3_AUTHORIZATION`
 
-Independent cryptographic review, Release Engineering ratification,
-explicit ADR decisions, and actual website/installer SAPI evidence remain
-open. This status does not itself authorize Phase 3.
+ADR-014 is accepted. No other mandatory Phase 3 prerequisite remains open in
+this review: external audit and external Release Engineering verification
+were waived by the maintainer, while unexecuted PHP-FPM, Apache, and WordPress
+SAPI evidence remains explicitly unverified. This readiness status is not
+implementation authorization; Phase 3 has not started.

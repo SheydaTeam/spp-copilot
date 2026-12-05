@@ -2,27 +2,30 @@
 
 ## Status
 
-The maintainer approved proceeding with an independent cryptographic review.
-That approval does not mean a reviewer has been selected, the snapshot has
-been delivered, or an audit has begun. No reviewer identity, delivery
-receipt, findings, or disposition is recorded.
+**Status:** `EXTERNAL_AUDIT_WAIVED_BY_MAINTAINER`
+
+**Decision date:** 2026-12-05
+
+The maintainer explicitly waived independent external cryptographic audit as
+a prerequisite and accepts the risk of using the custom Ed25519 public-key
+validator without that audit. Internal correctness evidence remains
+available. No independent audit was performed; there are no external audit
+findings or reviewer disposition.
 
 | Stage | Status | Evidence |
 |---|---|---|
-| Reviewer engagement approved | **APPROVED TO PROCEED** | Maintainer direction in the current task |
-| Reviewer selected | **NOT RECORDED** | No reviewer identity supplied |
-| Immutable snapshot prepared | **PREPARED** | `CUSTOM-ED25519-FINAL-INDEPENDENT-REVIEW-PACKAGE.md` and its checksum manifest; see manifest digest in that package record |
-| Snapshot delivered | **NOT DELIVERED** | No recipient or delivery receipt recorded |
-| Review started | **NOT STARTED** | No review commencement evidence |
-| Findings received | **NOT RECEIVED** | No written findings |
-| Findings resolved | **NOT APPLICABLE** | Findings have not been received |
-| Final approval received | **NOT RECEIVED** | No final reviewer disposition |
+| Independent audit prerequisite | **WAIVED BY MAINTAINER** | `EXTERNAL_AUDIT_WAIVED_BY_MAINTAINER`; risk explicitly accepted |
+| Reviewer selected / snapshot delivered | **NOT REQUIRED; NOT RECORDED** | No reviewer identity or delivery receipt |
+| Independent audit performed | **NO** | No review commencement or completion evidence |
+| External audit findings | **NONE** | No audit was performed |
+| Internal correctness evidence | **AVAILABLE** | Test, oracle, compatibility, regression, and source-review evidence summarized in implementation status and validator review |
 
-## Reviewer independence and scope
+## Preserved review scope (not an open prerequisite)
 
-The reviewer must be independent of the implementation author and must not
-rely on the production arithmetic as the only reference implementation. The
-reviewer should receive the exact files enumerated by
+If an independent review is conducted in the future, the reviewer should be
+independent of the implementation author and not rely on production
+arithmetic as the only reference implementation. The intended review scope
+uses the exact files enumerated by
 `CUSTOM-ED25519-FINAL-INDEPENDENT-REVIEW-SHA256SUMS`, verify that manifest,
 and record the reviewed snapshot identity before analysis.
 
@@ -51,6 +54,7 @@ The reviewer must record:
 - One final disposition: `APPROVED`, `APPROVED_WITH_LIMITATIONS`,
   `REVISIONS_REQUIRED`, or `REJECTED`.
 
-Passing CI, delivery, silence, or initial reviewer acceptance is not approval.
-No disposition authorizes Runtime or Trust Ring integration, Phase 3, custom
+This waiver is not an audit result, approval, certification, or claim of
+independent review. Passing CI does not substitute for an audit. The waiver
+does not authorize Runtime or Trust Ring integration, Phase 3, custom
 signature verification, or encryption.

@@ -1,9 +1,13 @@
 # ADR-014: SPB `META` Payload Schema
 
-- **Status:** Proposed
-- **Decision:** Revisions requested by maintainer on 2026-12-04; the earlier
-  approved schema revision is superseded pending review of this revision
+- **Status:** Accepted
+- **Decision:** Current revised specification approved by the maintainer on
+  2026-12-05, including three-component version tuples, the canonical Compiler
+  Build Manifest and deterministic `compiler_build_id`, corrected CBM and
+  148-byte `META` golden fixtures, TLV encoding, validation, compatibility,
+  and reader requirements
 - **Date:** 2026-12-04
+- **Maintainer approval:** 2026-12-05
 - **Scope:** Binary encoding, identity semantics, compiler build identity,
   compatibility fields, and feature identifiers for the SPB 1.0 `META` section
 
@@ -23,7 +27,7 @@ revision defines those changes and updates the wire lengths and golden
 fixtures. It is not an implementation authorization. Encryption remains
 disabled; no encryption fields are defined here.
 
-## Proposed decision
+## Decision
 
 Encode `META` as a 20-byte header followed by sorted type-length-value (TLV)
 records. All integers are unsigned big-endian. `META` is limited to 4,096
@@ -266,9 +270,9 @@ numeric tuples that compare deterministically.
   timestamps implicitly.
 - The section directory is not duplicated, while container and bytecode
   profile versions are explicit and cross-checked.
-- No runtime/package implementation is authorized until ADR-003 and ADR-004
-  and all other dependent decisions are approved and implementation is
-  explicitly authorized.
+- No runtime/package implementation is authorized until this ADR and all
+  other dependent decisions are approved and implementation is explicitly
+  authorized. ADR-003 and ADR-004 are accepted but do not authorize work.
 
 ## Tests required
 
@@ -309,9 +313,13 @@ numeric tuples that compare deterministically.
    never reused; required features remain empty until IDs are formally
    assigned, and unknown required IDs reject.
 
-## Approval gate
+## Maintainer approval
 
-This revision remains Proposed pending explicit final approval. Its approval
-will not authorize implementation. Phase 3 package code remains blocked until
-ADR-003 and ADR-004 and all other dependent decisions are approved and
-implementation is explicitly authorized.
+The maintainer accepted this complete revised specification on 2026-12-05.
+The approval includes the three-component version tuples, canonical Compiler
+Build Manifest, domain-separated deterministic `compiler_build_id`, corrected
+CBM golden fixture, 148-byte `META` golden fixture, TLV encoding, field
+validation, compatibility rules, and reader requirements defined above.
+
+Acceptance does not independently authorize Phase 3 or package/runtime
+implementation. Implementation remains paused until separately authorized.

@@ -1,5 +1,9 @@
 # Custom Ed25519 Validator — Independent Reviewer Checklist
 
+**Status:** `EXTERNAL_AUDIT_WAIVED_BY_MAINTAINER`. This checklist is retained
+as a record of the intended review scope. No independent audit was performed,
+and the maintainer's waiver is not an audit result.
+
 Review the exact snapshot identified by
 `CUSTOM-ED25519-FINAL-INDEPENDENT-REVIEW-SHA256SUMS`, not the current working
 tree. The older `CUSTOM-ED25519-AUDIT-SHA256SUMS` and
@@ -9,9 +13,10 @@ passing tests, the author's analysis, or this checklist as proof of
 cryptographic security. Record each item as **verified**, **finding**, or
 **not assessed**, with independent evidence.
 
-The reviewer must be a cryptography/security specialist who did not implement
-or author the validator. The implementation author must not self-approve the
-cryptographic design or mark the independent-audit gate complete.
+If an independent review is conducted in the future, the reviewer should be a
+cryptography/security specialist who did not implement or author the
+validator. The implementation author must not self-approve the cryptographic
+design or represent an audit as completed.
 
 ## Source and reproducibility
 

@@ -4,7 +4,10 @@
 
 **Phase 3 — SPB Container, Package Validation & Digital Signatures**
 
-Status: **BLOCKED — ADR-003 evidence, ADR-004/014 approval, and implementation authorization**
+Status: **READY_FOR_MAINTAINER_PHASE_3_AUTHORIZATION**
+
+Readiness is not implementation authorization. Phase 3 has not started; work
+must remain paused until separately authorized.
 
 ## Current verified evidence — 2026-12-05
 
@@ -26,12 +29,21 @@ request, or WordPress SAPI workflow exists; those environments remain
 `NOT RUN`.
 
 Current validator status: `CUSTOM_VALIDATOR_IMPLEMENTED_TESTS_PASS`. This
-means the defined tests and six-version compatibility matrix passed. It does
-not mean independently audited, production-approved, integrated into Runtime
-or Trust Ring, or authorized for Phase 3. The independent review engagement
-is approved, but no reviewer identity, delivery, review start, findings, or
-approval is recorded. The maintainer owns Release Engineering ratification;
-the runbook remains unratified.
+means the defined tests and six-version compatibility matrix passed. The
+maintainer waived the independent external cryptographic audit under status
+`EXTERNAL_AUDIT_WAIVED_BY_MAINTAINER` and accepts the risk of using the
+unaudited implementation. No independent audit was performed and there are
+no external findings. Internal mathematical tests, independent affine-oracle
+comparisons, PHP compatibility tests, regression tests, and source review
+remain the available evidence. The validator remains isolated and is not
+integrated into Runtime or Trust Ring.
+
+The maintainer ratified the Release Engineering policy on 2026-12-05 under
+`MAINTAINER_RATIFIED_EXTERNAL_VERIFICATION_WAIVED`. External operational
+verification is waived and its risk is accepted. Product-specific operational
+values are maintained in restricted operational systems. No HSM provisioning,
+backup restoration, release exercise, customer update procedure, or external
+verification is claimed as executed.
 
 The Phase 3 specification suite passed locally on PHP 8.5.13 CLI: 3 tests /
 18 assertions. This is specification evidence only, not Phase 3
@@ -50,12 +62,16 @@ current workflow state.
 |---|---|---|
 | ADR-001 — SPB Header | **Accepted** (outer-container layout only) | Accepted; does not authorize implementation |
 | ADR-002 — Canonical Signing | **Accepted** by maintainer on 2026-12-04 | Transcript includes the complete `SIGN` entry and its first 18 payload bytes; excludes only the 64-byte signature |
-| ADR-003 — Ed25519 Provider | **Proposed** | Blocking: actual customer-SAPI/Runtime evidence, independent review, deployment constraints, performance decision, and explicit approval |
-| ADR-004 — Public-Key Distribution and Rotation | **Proposed** | Blocking: Native Sodium strict-key validation evidence, Release Engineering ratification of Runtime/key-custody procedures, and implementation-facing ring/rotation tests |
+| ADR-003 — Ed25519 Provider | **Accepted** by maintainer on 2026-12-05 | Native PHP Sodium is the sole detached-signature provider; custom SPP validator is the separate strict public-key validation component. Unrun SAPI/Runtime checks remain unverified and are not represented as passed |
+| ADR-004 — Public-Key Distribution and Rotation | **Accepted** by maintainer on 2026-12-05 | Strict key-validation contract, key IDs, trust-ring policy, rotation, compromise response, offline and rollback limitations accepted; implementation-facing Runtime tests remain future implementation work |
 | ADR-005 — Encryption and Key Management | **Proposed; encryption disabled for MVP** | Not blocking while encryption remains disabled and encryption fields are rejected |
 | ADR-006 through ADR-012 | **Proposed** | Not identified as Phase 3 package-format gates |
 | ADR-013 — Initial Bytecode Profile | **Accepted** | Accepted prerequisite |
-| ADR-014 — SPB META Schema | **Proposed; revisions requested** | Blocking: three-component format/PHP versions and deterministic compiler build ID require final review and approval |
+| ADR-014 — SPB META Schema | **Accepted** by maintainer on 2026-12-05 | Complete revised specification accepted, including corrected CBM and 148-byte META fixtures; does not authorize implementation |
+
+ADR-003/004/014 acceptance does not authorize implementation. No required
+Phase 3 architecture ADR approval remains open; separate maintainer
+implementation authorization is still required.
 
 ## Completed
 
@@ -238,33 +254,17 @@ current workflow state.
 
 ## Pending
 
-- Deliver the immutable review snapshot to an independent reviewer, record
-  the reviewer and delivery evidence, and await written findings and final
-  disposition. Do not treat package preparation as audit completion.
-- Complete deployment evidence in actual supported website/installer SAPIs,
-  including PHP version, `PHP_INT_SIZE`, Native Sodium status, and required
-  native function availability/origin. CLI results do not close this gate.
-- Complete a future Runtime preflight, authenticated package/trust-ring path,
-  and integration-facing tests only after separate authorization. No such
-  Runtime or Trust Ring implementation is authorized here.
-- Resolve ADR-004 requirements and review gates without weakening strict key
-  validation; retain the Proposed status until explicit maintainer approval.
-- Review the revised ADR-004, resolve its remaining provider and release
-  engineering dependencies, and explicitly approve the trust-ring policy.
-- Obtain the maintainer's explicit Release Engineering ratification of
-  `docs/RELEASE-ENGINEERING-KEYS-AND-RUNTIME-UPDATES.md`, including missing
-  product-specific values and execution evidence.
-- Obtain required explicit maintainer decisions for ADR-003/004/014 and any
-  project-license compatibility position. No approval is inferred from this
-  evidence package.
-- Complete provider- and Runtime-facing tests for strict public-key
-  validation, ring parsing/order enforcement, and actual rotation behavior
-  only after their implementation is explicitly authorized.
-- Review the revised ADR-014's three-component version fields and deterministic
-  compiler build-ID manifest, then explicitly approve the schema.
-- Keep package implementation paused until ADR-003, ADR-004, ADR-014, and all
-  other required dependent format decisions are approved and implementation
-  is explicitly authorized. Encryption remains disabled.
+- Keep Runtime/Trust Ring integration and Phase 3 implementation paused until
+  separate implementation authorization is given.
+- Actual PHP-FPM, Apache, and WordPress SAPI evidence remains unverified
+  where not executed. Do not describe CLI results as web-SAPI results.
+- Implement future Runtime preflight and ring/parser integration only after
+  separate authorization. No such Runtime or Trust Ring implementation is
+  authorized here.
+- External independent cryptographic audit is waived by the maintainer; it
+  was not performed. External Release Engineering verification is also
+  waived; do not claim operational exercises were executed.
+- Encryption remains disabled.
 - Expand call-site typing metadata and VM semantics in later phases.
 - Expand AST coverage only as exact semantics are approved.
 
@@ -284,35 +284,35 @@ Fixed constraints stated in the phase prompts and mandatory specifications inclu
 - Licensing remains outside SPP.
 - Package signature authenticates/integrates package integrity.
 
-These constraints are supplemented by the four core specifications and
-accepted ADR-001, ADR-002, and ADR-013. ADR-003, ADR-004, ADR-005, and ADR-014
-remain **Proposed**; their recommendations are not accepted implementation
-contracts. ADR-002 approval does not authorize implementation.
+These constraints are supplemented by the core specifications and accepted
+ADR-001, ADR-002, ADR-003, ADR-004, ADR-013, and ADR-014. ADR-005 remains
+Proposed while encryption is disabled. Acceptance of these ADRs does not
+authorize implementation.
 
-## Current maintainer-selected direction (not ADR acceptance)
+## Current accepted crypto architecture
 
-- Native PHP Sodium is the only permitted Runtime Ed25519 verification
-  backend. The extension is required in the actual customer SAPI; there is no
-  Composer, WordPress compatibility, Pure-PHP, OpenSSL, FFI, or custom
-  cryptographic fallback. This direction does not make ADR-003 or ADR-004
-  Accepted and does not authorize implementation.
+- Native PHP Sodium is the sole detached Ed25519 signature-verification
+  provider. The custom SPP validator is the separate strict public-key
+  validation component. `sodium_compat`, Pure-PHP signature verification,
+  OpenSSL, FFI, and other providers are prohibited.
+- PHP 8.0–8.5, 64-bit only; `PHP_INT_SIZE MUST equal 8.` PHP 32-bit is
+  unsupported.
+- The maintainer accepts the risk that the custom validator has not received
+  an independent external audit. The audit was waived, not completed.
+- The maintainer ratified the Release Engineering policy and accepts the risk
+  of proceeding without external operational verification. This does not
+  claim unexecuted operational work passed.
+- This accepted architecture does not authorize Runtime integration or Phase
+  3 implementation.
 
 ## Unresolved issues
 
-- ADR-003 selects Native PHP Sodium as the only permitted Runtime backend.
-  The Native Sodium API suite passed its PHP 8.0-8.5 CLI matrix at the current
-  source revision, with libsodium 1.0.18 in the tested CI environments.
-  Production preflight behavior, actual website/installer SAPI evidence,
-  WordPress interoperability, independent review, deployment constraints,
-  and a maintainer-approved performance position remain outstanding.
-  `sodium_compat` and all fallback backends are rejected and are not Runtime
-  dependencies.
-- ADR-004 remains unapproved pending review of record ordering, strict key
-  validation, Runtime release authenticity, key generation/custody and
-  recovery, compatibility at key cutover, release communications, and
-  rotation test vectors.
-- ADR-014 remains unapproved pending review of three-component version fields,
-  numeric bounds, and the canonical compiler build manifest/identifier.
+- ADR-003 and ADR-004 are Accepted. Runtime/preflight behavior,
+  website/installer SAPI evidence, WordPress interoperability, and
+  integration-facing ring/rotation tests remain unimplemented or unverified;
+  they are not represented as passed.
+- ADR-014 is Accepted. Its specified version fields, canonical compiler build
+  manifest, deterministic compiler build ID, and golden fixtures are approved.
 - Encryption is disabled for MVP. Do not define or enable encryption fields
   without a separate approved decision.
 - Native import descriptors and callbacks remain future-phase work.
@@ -320,9 +320,9 @@ contracts. ADR-002 approval does not authorize implementation.
 
 ## Risks
 
-- **High:** Package code must not start until the crypto-provider,
-  key-rotation, and revised metadata-schema decisions are approved and
-  implementation is explicitly authorized. ADR-002 is accepted.
+- **High:** Package code must not start until separately authorized.
+  ADR-002, ADR-003, ADR-004, and ADR-014 are accepted; readiness alone does
+  not authorize implementation.
 - **High:** Trait, closure, interface, enum, and dynamic semantics remain deferred.
 - **Medium:** Differential native-PHP fixtures are not yet complete.
 - **Medium:** Phase 2 bytecode is an in-memory inspection artifact only; it is
@@ -336,8 +336,6 @@ tests / 103 assertions.
 
 ## Next action
 
-1. Complete ADR-003's outstanding evidence and obtain explicit approval.
-2. Review and approve revised ADR-004 after its remaining dependencies close.
-3. Review and approve revised ADR-014.
-4. Begin Phase 3 package implementation only after explicit authorization.
-5. Stop before VM execution.
+1. Await separate explicit authorization before beginning Phase 3 package
+   implementation.
+2. Keep the validator isolated until separately authorized.

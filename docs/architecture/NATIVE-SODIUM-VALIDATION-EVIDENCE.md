@@ -2,11 +2,15 @@
 
 ## Scope and evidence boundary
 
-This report records technical evidence for the maintainer-selected Native PHP
-Sodium-only architecture. It does not implement Runtime cryptography, approve
-ADR-003/004, or authorize Phase 3. `sodium_compat`, Pure-PHP, OpenSSL, FFI,
-WordPress compatibility functions, shell-based verification, and custom
-cryptography are excluded.
+This report preserves historical technical investigation of Native PHP
+Sodium APIs. ADR-003 and ADR-004 were accepted by the maintainer on
+2026-12-05: Native PHP Sodium is the sole detached-signature provider, and
+the custom SPP validator is the separate strict public-key validation
+component. The maintainer waived independent external cryptographic audit
+under `EXTERNAL_AUDIT_WAIVED_BY_MAINTAINER` and accepts that risk; no external
+audit occurred. This report does not authorize Phase 3. `sodium_compat`,
+Pure-PHP signature verification, OpenSSL, FFI, and alternative providers are
+excluded.
 
 The Native Sodium workflow is
 `.github/workflows/native-sodium-evidence.yml`. It defines PHP 8.0-8.5 jobs
@@ -279,13 +283,16 @@ Sodium suite on six CLI versions; it does not establish the complete ADR-004
 strict-validation contract, actual web-SAPI behavior, exhaustive
 mixed-order rejection, or WordPress integration.
 
-There is no PHP binding for the libsodium C
+This is historical candidate-path analysis only: the Native Sodium point
+conversion API is not the selected key-validation component. There is no PHP
+binding for the libsodium C
 `crypto_core_ed25519_is_valid_point()` function, and emulating it is
 prohibited within the Native Sodium evidence path. The available evidence
 does not establish that the selected Native PHP API is unsatisfiable, but it
 also does not justify claiming that the full strict contract is met. A
-separate custom public-key validator was later authorized and implemented in
-isolation; it does not change this Native Sodium evidence or weaken ADR-004.
+separate custom public-key validator was implemented and is the selected
+strict-validation component. It remains isolated and has not been integrated
+into the Runtime or Trust Ring.
 
 ## D. PHP test, transcript, and performance evidence
 
@@ -388,13 +395,12 @@ Release Engineering's outstanding values and owners are itemized in
 
 ## F. ADR readiness
 
-- **ADR-003:** **Blocked**; remains Proposed pending the PHP 8.0-8.5 and
-  actual-SAPI matrix, complete strict-validation evidence, performance
-  evidence, independent-audit risk decision, license sign-off, and explicit
-  maintainer approval.
-- **ADR-004:** **Blocked**; remains Proposed pending complete strict-key
-  evidence, Release Engineering ratification, product-specific procedures,
-  and implementation-facing ring/rotation tests after authorization.
+- **ADR-003:** **Accepted** by the maintainer on 2026-12-05. Native Sodium is
+  the sole detached-signature provider. Runtime/SAPI tests that were not
+  executed remain unverified; they are not reported as passed.
+- **ADR-004:** **Accepted** by the maintainer on 2026-12-05. The custom SPP
+  validator is the strict key-validation component. Independent audit was
+  waived, not completed; the maintainer accepts the associated risk.
 - **Phase 3:** **Blocked / Not Authorized.** No Runtime cryptographic code,
   Runtime preflight, package loader/VM behavior, or encryption was
   implemented or enabled.
@@ -414,13 +420,13 @@ custom suite passes 12 tests / 1,148 assertions. A standalone arbitrary-
 precision oracle passes 190 field comparisons, independently classifies 32
 deterministic keys, and matches 326 scalar-operation states per point for
 the failing fixture, two RFC keys, seven mixed-order vectors, and base point
-on all six versions. The separate custom-validator GitHub Actions workflow
-has not yet run; no independent cryptographic audit has occurred.
+on all six versions. Custom-validator GitHub Actions run `47519589856` passed
+all six 64-bit CLI jobs. No independent external cryptographic audit has
+occurred; the maintainer waived it and accepts the risk.
 
 The custom validator remains unintegrated. Its current status is
 `CUSTOM_VALIDATOR_IMPLEMENTED_TESTS_PASS`, based on the six-version run
-`47519589856`. This does not close the Native Sodium strict-key evidence gap,
-authorize a trust-ring gate, or change the Proposed status of ADR-003 or
-ADR-004. See
+`47519589856`. The validator remains unintegrated; this report does not
+authorize a trust-ring gate or Phase 3. See
 `CUSTOM-ED25519-SCALAR-MULTIPLICATION-INVESTIGATION.md` for exact
 reproduction commands, arithmetic evidence, and limitations.

@@ -1,6 +1,8 @@
 # Custom Ed25519 Public-Key Validator Security Review
 
-**Status:** Defined tests and PHP 8.0–8.5 CLI compatibility matrix pass; independent security review and deployment-SAPI evidence remain open
+**Status:** `EXTERNAL_AUDIT_WAIVED_BY_MAINTAINER`; internal tests and the PHP
+8.0–8.5 CLI compatibility matrix pass. No independent external audit was
+performed; the maintainer accepts the associated risk.
 
 ## Current evidence update — 2026-12-05
 
@@ -15,10 +17,10 @@ selected traces.
 
 The current implementation status is
 `CUSTOM_VALIDATOR_IMPLEMENTED_TESTS_PASS`. This means the defined tests and
-six-version compatibility matrix passed; it is not production approval,
-Runtime/Trust Ring integration, or an independent cryptographic audit. The
-independent review has not started, no findings or disposition have been
-received, and actual website/installer SAPI execution remains unverified.
+six-version compatibility matrix passed; it is not production approval or
+Runtime/Trust Ring integration. The independent audit was waived, not
+performed; there are no external findings or disposition. Actual
+website/installer SAPI execution remains unverified.
 
 The product supports PHP 8.0–8.5 on 64-bit PHP only.
 `PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported. This is
@@ -91,22 +93,25 @@ coordinates must preserve `X*Y == Z*T mod p`. The observed defect showed that
 passing positive RFC keys and malformed-vector tests alone did not establish
 correct scalar multiplication.
 
-## Required before release
+## Maintainer decision and remaining limits
 
-1. Deliver the exact manifest-bound snapshot to an independent reviewer and
-   obtain written findings and final disposition. Run `47515256657` is
-   historical evidence for its recorded revision only.
-2. Expand arithmetic/property and fuzz coverage beyond the recorded 190 field
-   cases and selected scalar/group vectors.
-3. Retain the approved 64-bit-only architecture requirement and verify its
-   enforcement in every supported 64-bit environment; do not add 32-bit
-   support without a new maintainer-approved architecture decision and full
-   independent arithmetic, security, and compatibility review.
-4. Review the byte arithmetic, reduction bounds, decoder, and group formulas
-   in fresh independent security review.
-5. Complete an independent cryptographic audit before any production use.
-6. Keep the validator out of Runtime, Package Loader, and trust rings unless
-   separately authorized after compatibility and review gates close.
+The maintainer explicitly waived an independent external cryptographic audit
+as a prerequisite and accepts the risk of using this unaudited custom
+validator. Status: `EXTERNAL_AUDIT_WAIVED_BY_MAINTAINER`. Internal mathematical
+tests, independent affine-oracle comparisons, PHP compatibility tests,
+regression tests, and source review remain the available evidence. No
+independent audit was performed and no external audit findings exist.
+
+The approved 64-bit-only policy remains mandatory. No 32-bit support is
+planned; future support would require a new maintainer-approved architecture
+decision, independent arithmetic design, and complete security and
+compatibility review. The recorded test evidence does not establish
+PHP-FPM/Apache/WordPress SAPI behavior.
+
+The validator remains isolated and is not authorized for Runtime, Package
+Loader, or Trust Ring integration. Any such work requires separate
+implementation authorization; audit waiver and ADR acceptance do not start
+Phase 3.
 
 The reproducible test and benchmark matrix, exact source digest, and reviewer
 checklist are in `CUSTOM-ED25519-FINAL-INDEPENDENT-REVIEW-PACKAGE.md` and
@@ -118,7 +123,8 @@ and SAPI evidence plan are recorded in
 `CUSTOM-ED25519-PERFORMANCE-REVIEW.md`, and
 `CUSTOM-ED25519-SAPI-VERIFICATION-PLAN.md`.
 
-No cache or persistent trust decision may be added. Native PHP Sodium remains
-the detached-signature backend; this isolated public-key component does not
-resolve Native Sodium's separate strict-key evidence gap or alter ADR-003 or
-ADR-004 approval status.
+No cache or persistent trust decision may be added. Native PHP Sodium is the
+sole detached-signature backend; the custom validator is the separate strict
+key-validation component. ADR-003 and ADR-004 are accepted by the maintainer,
+with the unaudited-validator risk explicitly accepted. This does not claim
+external audit or unexecuted SAPI tests, and does not authorize integration.
