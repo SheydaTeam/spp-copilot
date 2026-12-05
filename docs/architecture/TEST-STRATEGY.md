@@ -94,14 +94,16 @@ prime-order-subgroup membership on every supported native build. No PHP
 validator may emulate an unavailable C API.
 
 The repository's `tests/native-sodium` suite exercises the native conversion
-and detached-verification APIs without adding Runtime code. On the available
-PHP 8.5.13 CLI/libsodium 1.0.18 build, its listed public-key vectors pass,
-but that single result does not complete the PHP compatibility matrix or
-prove PHP-FPM/Apache availability. The PHP 8.0-8.5 Native Sodium workflow is
-defined in `.github/workflows/native-sodium-evidence.yml` and remains
-unexecuted. The actual website/installer SAPI must be checked separately.
-See `NATIVE-SODIUM-VALIDATION-EVIDENCE.md` for current per-version statuses
-and limitations.
+and detached-verification APIs without adding Runtime code. It passed locally
+on PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13 CLI with 13 tests /
+282 assertions and one accurately reported skip per version: those builds
+still load Native Sodium under `php -n`, so the no-Sodium subprocess case
+cannot execute. The Native Sodium workflow explicitly requests the real
+`sodium` extension and remains a separate, unexecuted GitHub Actions workflow.
+These CLI results do not prove PHP-FPM/Apache availability or close the
+strict-validation ADR-004 gate. The actual website/installer SAPI must be
+checked separately. See `NATIVE-SODIUM-VALIDATION-EVIDENCE.md` for current
+per-version statuses and limitations.
 
 Preflight regression cases must prove:
 
@@ -128,6 +130,42 @@ No WordPress installation or actual WordPress compatibility implementation
 has been exercised by the current evidence suite. Do not claim WordPress
 interoperability until these integration cases run in a supported WordPress
 environment.
+
+## Custom Ed25519 public-key validator
+
+The isolated custom validator tests are under `tests/custom-ed25519/`. They
+are not a release gate and must not be used from Runtime until compatibility
+and independent security review are complete. A deterministic prime-order
+fixture originally failed `[L]P`; fixed-width subtraction underflow caused
+the first divergence and has been corrected.
+
+The custom suite uses checked-in deterministic public-key fixtures and has no
+Sodium function dependency. It covers RFC positive vectors, existing negative
+vectors, all 38 canonical-boundary encodings, negative-zero cases, small-order
+and mixed-order fixtures, the upstream `090000...0000` vector, seven P_k
+fixtures, wrong lengths, 1,000 deterministic 32-byte no-throw inputs, and
+fixed-width field serialization/deserialization round trips, plus independent
+base-point scalar and group-law properties. On PHP
+8.0.30-8.5.13 CLI, the suite passed 12 tests / 1,148 assertions per version.
+The independent Python affine oracle passed 190 field comparisons and
+compared 326 scalar states for each of the failing fixture, two RFC keys,
+seven mixed-order points, and the base point on every version. It also
+independently classified all 32 deterministic keys. The dedicated workflow
+is `.github/workflows/custom-ed25519-compatibility.yml`; GitHub `main` does
+not yet contain that workflow, and dispatch returned HTTP 404. No remote run
+or artifact is claimed. A current PHP 8.5.13 CLI rerun passed the suite,
+field/scalar oracle, and fixture classifications. The previous local
+PHP 8.0-8.5 matrix remains local CLI evidence only.
+
+Cold-process/repeated validation measurements and source-derived operation
+counts are recorded separately in `CUSTOM-ED25519-PERFORMANCE-REVIEW.md`;
+they are not WordPress request measurements. Actual PHP-FPM, Apache request,
+and WordPress results remain `NOT RUN`; see
+`CUSTOM-ED25519-SAPI-VERIFICATION-PLAN.md`. Native Sodium was verified only
+in the available PHP 8.5 CLI process, not in a website SAPI. No custom
+signing or signature verification is permitted. See
+`CUSTOM-ED25519-INDEPENDENT-REVIEW-PACKAGE.md` for exact source manifests,
+results, benchmarks, and architecture limitations.
 
 ## Native verification performance
 

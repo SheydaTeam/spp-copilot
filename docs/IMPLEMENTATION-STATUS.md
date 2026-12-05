@@ -93,29 +93,106 @@ Status: **BLOCKED — ADR-003 evidence, ADR-004/014 approval, and implementation
   are present in PHP 8.0-8.5 source. This does not substitute for execution
   tests against each actual extension build.
 - Added a Native Sodium evidence PHPUnit suite and a PHP 8.0-8.5 CI workflow.
-  The workflow has not yet run. On local PHP 8.5.13 CLI/libsodium 1.0.18,
-  the evidence suite passes its RFC 8032, malformed-input, maximum-length
-  transcript, and listed strict-key vectors (13 tests, 280 assertions); its
-  no-Sodium subprocess test is skipped because this PHP build still loads
-  Sodium with `php -n`.
+  The local Native Sodium suite passes 13 tests / 282 assertions with one
+  accurately reported no-Sodium subprocess skip on PHP 8.0.30, 8.1.34,
+  8.2.36, 8.3.6, 8.4.28, and 8.5.13 CLI. The previous Actions run
+  `47429039053` failed because the lock selected `doctrine/instantiator`
+  2.2.0 (`php ^8.4`) on PHP 8.0-8.3 and required a no-Sodium subprocess on
+  PHP 8.4-8.5 builds that load Sodium under `php -n`. The development-only
+  constraint now pins Instantiator `^1.5` (lock: 1.5.0), and that no-Sodium
+  condition is now a skip. The production Runtime dependency model and
+  Native Sodium extension requirement are unchanged. The updated Actions
+  workflow has not yet been rerun remotely.
 - Confirmed from PHP extension sources that PHP 8.0-8.5 do not expose
   `sodium_crypto_core_ed25519_is_valid_point()`. The native conversion API
   `sodium_crypto_sign_ed25519_pk_to_curve25519()` is only a candidate strict
   key-validation gate: local vector success does not establish the complete
   ADR-004 contract across PHP versions or customer SAPIs.
+- The compiler suite passed 50 tests / 103 assertions and the Phase 3
+  specification suite passed 3 tests / 18 assertions on each local PHP
+  8.0-8.5 CLI build. PHP 8.1-8.4 emitted existing implicit float-to-int
+  deprecation notices from weak/strict semantics fixtures; there were no
+  test failures.
 - A local PHP 8.5.13 / libsodium 1.0.18 CLI microbenchmark of the 2,123-byte
   transcript is recorded in `docs/architecture/NATIVE-SODIUM-VALIDATION-EVIDENCE.md`.
   It is not a Runtime or full-request benchmark and does not complete the
   supported-version matrix.
+- Source inspection of libsodium 1.0.20-FINAL, 1.0.21-FINAL, and 1.0.22
+  found that conversion still uses `ge25519_mul_l()` and the Y/Z identity
+  predicate; 1.0.21 is not the complete fix. Static C probes rejected the
+  upstream `090000...0000` regression in 1.0.20, 1.0.21, and 1.0.22. PHP
+  8.5.13/libsodium 1.0.18 also rejected it. Master source has a later
+  Divide-and-Pair subgroup implementation not present in 1.0.22.
+- Added an isolated custom Ed25519 public-key validator and diagnosed its
+  deterministic prime-order key failure. `Ed25519Field::subtract()` trimmed
+  a high zero byte on underflow, causing the next multiplication to treat the
+  value as zero. The underflow result now restores its 32-byte width.
+- The isolated validator's Sodium-generated deterministic inputs are now
+  checked-in public-key fixtures, preserving the original index-6 seed/key.
+  The custom suite passes 12 tests / 1,148 assertions on local PHP
+  8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13 CLI. The independent
+  affine oracle passes 190 field cases, classifies all 32 deterministic keys,
+  and matches 326 scalar states for each of the failing fixture, two RFC
+  vectors, seven mixed-order points, and the base point on every version.
+  All six environments are Linux x86_64 CLI with `PHP_INT_SIZE=8`. The
+  dedicated custom-validator Actions workflow has not yet run; no workflow
+  URL or uploaded CI artifact exists. `gh workflow list` reports no
+  custom-validator workflow on GitHub `main`; dispatch returned HTTP 404
+  because `.github/workflows/custom-ed25519-compatibility.yml` exists only in
+  this uncommitted worktree. No remote run is claimed.
+- The custom validator benchmark passed on the same six builds. Per-key
+  average was 0.139-0.142 seconds, 32 entries required about 4.45-4.54
+  seconds per batch, and peak PHP memory was 2,097,152 bytes. These are local
+  CLI measurements, not an approved performance budget. An expanded
+  cold/repeated benchmark on all six builds measured 32-key cold batches at
+  4.438-4.537 seconds and repeated batches at 4.425-4.664 seconds per pass;
+  peak PHP memory remained 2,097,152 bytes. This is a material risk, not a
+  WordPress request measurement. See
+  `docs/architecture/CUSTOM-ED25519-PERFORMANCE-REVIEW.md`.
+- Project requirements specify PHP 8.0-8.5 but do not state a supported
+  integer architecture. The validator retains its explicit
+  `PHP_INT_SIZE === 8` rejection. Source bounds are within signed 32-bit
+  integers, but no 32-bit runtime was tested; whether to support 32-bit or
+  approve a 64-bit restriction remains a maintainer decision. No independent
+  cryptographic audit has occurred. Status:
+  `CUSTOM_VALIDATOR_CORRECTNESS_CONFIRMED_PENDING_COMPATIBILITY`. The
+  component is not integrated into Runtime or trust rings. See
+  `docs/architecture/CUSTOM-ED25519-INDEPENDENT-REVIEW-PACKAGE.md` and
+  `docs/architecture/CUSTOM-ED25519-SCALAR-MULTIPLICATION-INVESTIGATION.md`.
+- Added architecture-decision and SAPI verification plans. PHP integer-width
+  support remains unresolved: retain the 64-bit guard until the maintainer
+  chooses explicitly; neither a 64-bit-only product requirement nor 32-bit
+  support is approved. The local host lists Apache `php_module`, but no
+  request-level Apache, PHP-FPM, or WordPress test was executed. No PHP-FPM
+  executable or WP-CLI was available. Native Sodium identity was verified in
+  PHP 8.5 CLI only.
+- Current PHP 8.5.13 CLI rerun passed the custom suite (12 tests / 1,148
+  assertions), 190 independent field cases and affine/scalar comparisons,
+  Native Sodium (13 / 282, one skip), compiler (50 / 103), and Phase 3
+  specification (3 / 18). The historical six-version local custom matrix is
+  unchanged. The loopback PHP built-in-server probe could not connect and is
+  not reported as SAPI evidence.
+- The inspected base commit is `9dc733cc3540bff7b51fe7468dcf078f2ab4fd19`
+  on `main`; the worktree remains dirty. The previous review manifest matches
+  its recorded SHA-256 but does not cover design documents or constitute an
+  immutable Git revision. A separate exact-scope source/design snapshot is
+  listed in `docs/architecture/CUSTOM-ED25519-AUDIT-SHA256SUMS`; its digest is
+  recorded in the independent review package.
 - The Native Sodium test harness does not install WordPress or a Runtime;
   WordPress interoperability and production preflight/bytecode gating remain
   untested.
 
 ## Pending
 
-- Execute the Native Sodium workflow for PHP 8.0-8.5 and test the actual
-  supported website/installer SAPIs. PHP 8.0-8.4 and all web-SAPI execution
-  remain unverified; PHP 8.5 evidence is local CLI only.
+- Execute the updated Native Sodium and custom-validator GitHub Actions
+  workflows, retain their artifacts/run URLs, and test the actual supported
+  website/installer SAPIs. Local PHP 8.0-8.5 CLI results do not close these
+  execution gates. The custom workflow must first be committed and pushed to
+  an authorized branch; it is absent from GitHub `main`.
+- Resolve the custom validator's 32-bit/64-bit architecture policy, obtain
+  independent cryptographic review, and do not integrate it into Runtime or
+  trust rings. Review the decision and performance reports before asking for
+  architecture approval.
 - Resolve whether the native conversion API independently satisfies every
   ADR-004 validation condition, including mixed-order/subgroup behavior, then
   close the strict public-key matrix, Runtime-path evidence, and performance

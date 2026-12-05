@@ -175,6 +175,14 @@ return [
             'da99e28ba529cdde35a25fba9059e78ecaee239f99755b9b1aa4f65df00803e2',
         ],
     ],
+    'upstream_subgroup_regression' => [
+        'expected' => false,
+        'name' => 'libsodium 1.0.21 non-main-subgroup regression',
+        'hex' => '0900000000000000000000000000000000000000000000000000000000000000',
+        'reason' => 'Official libsodium core-Ed25519 regression point outside the main prime-order subgroup.',
+        'requirement' => 'ADR-004 § Prime-order subgroup and mixed-order rejection.',
+        'native_api' => 'sodium_crypto_sign_ed25519_pk_to_curve25519',
+    ],
     'signature' => [
         'message_hex' => '',
         'public_key_hex' => 'd75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a',

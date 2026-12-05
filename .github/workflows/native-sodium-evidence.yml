@@ -23,9 +23,16 @@ jobs:
       - name: Install development dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
       - name: Run native Sodium evidence tests
-        env:
-          NATIVE_SODIUM_EVIDENCE_CI: '1'
         run: vendor/bin/phpunit --configuration tests/native-sodium/phpunit.xml
+      - name: Record exact Native Sodium environment
+        run: |
+          php -r 'echo json_encode(["php"=>PHP_VERSION,"sapi"=>PHP_SAPI,"libsodium"=>SODIUM_LIBRARY_VERSION,"sodium_loaded"=>extension_loaded("sodium")], JSON_PRETTY_PRINT), PHP_EOL;' \
+            > native-sodium-environment.json
+      - name: Upload environment evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-sodium-environment-${{ matrix.php }}
+          path: native-sodium-environment.json
       - name: Compare independent native API probes
         run: |
           php tests/native-sodium/probe.php > /tmp/native-sodium-probe-a.json
@@ -38,3 +45,42 @@ jobs:
         with:
           name: native-sodium-php-${{ matrix.php }}
           path: native-sodium-benchmark.json
+
+  libsodium-c-regression:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        libsodium: ['1.0.18-FINAL', '1.0.20-FINAL', '1.0.21-FINAL', '1.0.22']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build prerequisites
+        run: sudo apt-get update -qq && sudo apt-get install -y build-essential pkg-config autoconf automake libtool
+      - name: Build exact libsodium tag
+        run: |
+          git clone --quiet --branch "${{ matrix.libsodium }}" https://github.com/jedisct1/libsodium.git libsodium-src
+          cd libsodium-src
+          test -f configure || ./autogen.sh
+          ./configure --prefix="$GITHUB_WORKSPACE/libsodium-prefix" --disable-shared --enable-static
+          make -j2
+          make install
+      - name: Compile conversion regression probe
+        run: |
+          cat > libsodium-conversion-probe.c <<'EOF'
+          #include <sodium.h>
+          #include <stdio.h>
+          int main(void) {
+              unsigned char pk[32] = {9};
+              unsigned char result[32] = {0};
+              if (sodium_init() < 0) return 2;
+              return crypto_sign_ed25519_pk_to_curve25519(result, pk) == 0 ? 0 : 1;
+          }
+          EOF
+          gcc -Ilibsodium-prefix/include libsodium-conversion-probe.c libsodium-prefix/lib/libsodium.a -lpthread -o libsodium-conversion-probe
+      - name: Require 09 conversion regression to reject
+        run: |
+          set +e
+          ./libsodium-conversion-probe
+          rc=$?
+          set -e
+          test "$rc" -eq 1

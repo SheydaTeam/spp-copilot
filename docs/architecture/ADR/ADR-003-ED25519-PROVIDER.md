@@ -168,6 +168,11 @@ The exact PHP API investigation found:
   the identity rather than any point with X=0. The proposed minimum is
   therefore raised to 1.0.18. This remains a proposed requirement pending
   actual matrix execution and exact validation-vector evidence.
+- Official 1.0.20-FINAL, 1.0.21-FINAL, and 1.0.22 tags were inspected and
+  still use the older `[L]P.X`/`[L]P.Y=[L]P.Z` shape. The 1.0.21 tag is not
+  a source-level strict-validation fix. libsodium master contains a later
+  Divide-and-Pair implementation; it is not present in 1.0.22 and cannot be
+  used as evidence for an official 1.0.21/1.0.22 Runtime minimum.
 
 The separate C API `crypto_core_ed25519_is_valid_point()` explicitly checks
 canonical encoding, small order, decoding, curve membership, and subgroup
@@ -215,10 +220,12 @@ existing canonical non-prime-subgroup vector is tested, while a distinct
 mixed-order fixture and all-version execution remain open evidence. See the
 evidence report for exact results and limitations.
 
-The local PHPUnit harness passed 13 tests / 280 assertions. Its no-Sodium
+The local PHPUnit harness passed 13 tests / 282 assertions. Its no-Sodium
 subprocess case was skipped because the available PHP build loads Sodium even
-with `php -n`; the configured CI job is intended to require that negative
-case, but CI has not run. The harness is not a Runtime or WordPress
+with `php -n`. GitHub Actions run `47429039053` failed: PHP 8.0-8.3 could not
+install the locked dependencies because `doctrine/instantiator` 2.2.0 requires
+PHP `^8.4`, while PHP 8.4 and 8.5 each failed the required no-Sodium
+subprocess test. No job passed. The harness is not a Runtime or WordPress
 integration test. No production preflight, package verification, or bytecode
 execution path exists to test.
 
@@ -239,12 +246,12 @@ website SAPI loads it.
 
 | PHP | Required environment evidence | Status in this review |
 |---|---|---|
-| 8.0 | Native extension in target SAPI; APIs/constants; libsodium >=1.0.18; RFC 8032 and malformed-input tests; strict-key vectors; exact Runtime path | Not run |
-| 8.1 | Same evidence as PHP 8.0 | Not run |
-| 8.2 | Same evidence as PHP 8.0 | Not run |
-| 8.3 | Same evidence as PHP 8.0 | Not run |
-| 8.4 | Same evidence as PHP 8.0 | Not run |
-| 8.5 | Same evidence as PHP 8.0 | Local CLI API/vector evidence only; full Runtime/SAPI matrix and CI not run |
+| 8.0 | Native extension in target SAPI; APIs/constants; libsodium >=1.0.18; RFC 8032 and malformed-input tests; strict-key vectors; exact Runtime path | CI attempt blocked during dependency install; tests not run |
+| 8.1 | Same evidence as PHP 8.0 | CI attempt blocked during dependency install; tests not run |
+| 8.2 | Same evidence as PHP 8.0 | CI attempt blocked during dependency install; tests not run |
+| 8.3 | Same evidence as PHP 8.0 | CI attempt blocked during dependency install; tests not run |
+| 8.4 | Same evidence as PHP 8.0 | CI tests ran but failed the required no-Sodium subprocess test |
+| 8.5 | Same evidence as PHP 8.0 | Local CLI API/vector evidence; CI tests ran but failed the required no-Sodium subprocess test |
 
 No PHP version may be claimed as Native Sodium-supported solely because
 PHP's distribution bundles the extension. The build/release matrix must test
@@ -354,3 +361,13 @@ direction, not an accepted implementation contract until the required
 evidence and explicit approval are complete. No Runtime verifier,
 preflight, package parser, trust-ring parser, or Phase 3 functionality is
 authorized by this revision. Encryption remains disabled.
+
+The maintainer-authorized custom public-key validator remains a separate
+component. Native PHP Sodium is the sole detached-signature backend. The
+custom implementation remains isolated and unintegrated. A reproducible
+`[L]P` failure was traced to fixed-width field subtraction underflow and
+corrected; local PHP 8.0-8.5 CLI regression/oracle tests now pass. The
+dedicated GitHub Actions workflow, architecture decision, and independent
+cryptographic review remain open. This does not change this ADR's Proposed
+status, establish the Native Sodium strict-key contract, or authorize Runtime
+trust-ring integration.

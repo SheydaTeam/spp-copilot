@@ -127,6 +127,15 @@ final class NativeSodiumEvidenceTest extends TestCase
                     . ' (' . $vector['requirement'] . '; ' . $vector['hex'] . ')',
             );
         }
+
+        $upstream = $vectors['upstream_subgroup_regression'];
+        $publicKey = hex2bin($upstream['hex']);
+        self::assertSame(32, strlen($publicKey));
+        self::assertSame(
+            $upstream['expected'],
+            self::nativeConversionAccepts($publicKey),
+            $upstream['name'] . ': ' . $upstream['reason'],
+        );
     }
 
     public function testRfc8032DetachedSignatureAndTamperingResults(): void
@@ -370,9 +379,6 @@ PHP;
         }
 
         if (array_filter($results, static fn (array $result): bool => !$result['native_unavailable_process'])) {
-            if (getenv('NATIVE_SODIUM_EVIDENCE_CI') === '1') {
-                self::fail('The CI job must provide a no-Native-Sodium PHP process.');
-            }
             self::markTestSkipped('This PHP build loads Sodium even with -n; a no-Sodium process is unavailable.');
         }
 

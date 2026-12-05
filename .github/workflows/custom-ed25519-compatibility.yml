@@ -1,0 +1,126 @@
+name: Custom Ed25519 Compatibility
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  custom-validator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.0', '8.1', '8.2', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, mbstring, xml, xmlwriter
+          coverage: none
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Install locked development dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+      - name: Verify installed platform requirements
+        run: composer check-platform-reqs
+      - name: Record environment and source revision
+        env:
+          EXPECTED_PHP_VERSION: ${{ matrix.php }}
+        run: |
+          mkdir -p custom-ed25519-evidence
+          python3 - <<'PY'
+          import json
+          import os
+          import platform
+          import subprocess
+
+          php = json.loads(subprocess.check_output([
+              "php", "-r",
+              'echo json_encode(["version"=>PHP_VERSION,"version_id"=>PHP_VERSION_ID,"int_size"=>PHP_INT_SIZE,"sapi"=>PHP_SAPI,"sodium_loaded"=>extension_loaded("sodium")]);',
+          ], text=True))
+          if not php["version"].startswith(os.environ["EXPECTED_PHP_VERSION"] + "."):
+              raise SystemExit("The installed PHP version does not match the matrix entry.")
+          composer_version = subprocess.check_output(
+              ["composer", "--version"], text=True
+          ).strip()
+          source_revision = subprocess.check_output(
+              ["git", "rev-parse", "HEAD"], text=True
+          ).strip()
+          if source_revision != os.environ["GITHUB_SHA"]:
+              raise SystemExit("Checked-out revision differs from the workflow revision.")
+          report = {
+              "php": php,
+              "expected_php_series": os.environ["EXPECTED_PHP_VERSION"],
+              "os": platform.platform(),
+              "operating_system": platform.system(),
+              "architecture": platform.machine(),
+              "composer_version": composer_version,
+              "source_revision": source_revision,
+              "test_command": "vendor/bin/phpunit --configuration tests/custom-ed25519/phpunit.xml --do-not-cache-result --log-junit custom-ed25519-evidence/custom-validator-junit.xml",
+              "oracle_command": "python3 tests/custom-ed25519/independent_oracle.py --compare-field --compare-production --all-fixtures --php php",
+              "benchmark_command": "php tests/custom-ed25519/benchmark.php",
+              "workflow_run_url": (
+                  os.environ["GITHUB_SERVER_URL"] + "/" + os.environ["GITHUB_REPOSITORY"]
+                  + "/actions/runs/" + os.environ["GITHUB_RUN_ID"]
+              ),
+          }
+          with open("custom-ed25519-evidence/environment.json", "w", encoding="utf-8") as evidence:
+              json.dump(report, evidence, indent=2)
+              evidence.write("\n")
+          PY
+      - name: Run custom validator suite
+        run: |
+          set -o pipefail
+          vendor/bin/phpunit \
+            --configuration tests/custom-ed25519/phpunit.xml \
+            --do-not-cache-result \
+            --log-junit custom-ed25519-evidence/custom-validator-junit.xml \
+            | tee custom-ed25519-evidence/custom-validator-phpunit.txt
+      - name: Run independent field and affine-oracle comparisons
+        run: |
+          set -o pipefail
+          python3 tests/custom-ed25519/independent_oracle.py \
+            --compare-field \
+            --compare-production \
+            --all-fixtures \
+            --php php \
+            | tee custom-ed25519-evidence/independent-oracle.txt
+      - name: Run validator benchmarks
+        run: php tests/custom-ed25519/benchmark.php > custom-ed25519-evidence/benchmark.json
+      - name: Summarize PHPUnit results
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json
+          import pathlib
+          import xml.etree.ElementTree as ET
+
+          path = pathlib.Path("custom-ed25519-evidence/custom-validator-junit.xml")
+          if not path.exists():
+              raise SystemExit("JUnit report is missing; PHPUnit did not produce test counts.")
+          root = ET.parse(path).getroot()
+          cases = root.findall(".//testcase")
+          report = {
+              "tests": len(cases),
+              "assertions": sum(int(case.attrib.get("assertions", 0)) for case in cases),
+              "failures": len(root.findall(".//failure")),
+              "errors": len(root.findall(".//error")),
+              "skipped": len(root.findall(".//skipped")),
+          }
+          pathlib.Path("custom-ed25519-evidence/test-summary.json").write_text(
+              json.dumps(report, indent=2) + "\n", encoding="utf-8"
+          )
+          PY
+      - name: Upload reproducibility evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: custom-ed25519-php-${{ matrix.php }}
+          path: custom-ed25519-evidence/
+          if-no-files-found: warn

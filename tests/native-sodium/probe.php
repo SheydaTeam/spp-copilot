@@ -35,6 +35,13 @@ foreach (array_merge(
         static fn (string $hex): array => ['name' => 'mixed-order:' . $hex, 'hex' => $hex],
         $vectors['mixed_order']['vectors'],
     ),
+    array_map(
+        static fn (string $hex): array => [
+            'name' => 'upstream-subgroup-regression:' . $hex,
+            'hex' => $hex,
+        ],
+        [$vectors['upstream_subgroup_regression']['hex']],
+    ),
 ) as $vector) {
     $publicKey = hex2bin($vector['hex']);
     try {

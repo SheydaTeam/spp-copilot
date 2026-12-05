@@ -80,6 +80,10 @@ conversion output. This candidate validation gate requires linked libsodium
 predicate only checked whether the multiplied point's X coordinate was zero,
 which does not distinguish the identity from an order-2 point. Version 1.0.18
 checks both X=0 and Y=Z for the identity.
+Official 1.0.20-FINAL, 1.0.21-FINAL, and 1.0.22 tags retain the same `[L]P`
+helper shape. They do not contain the later Divide-and-Pair implementation
+present on libsodium master. This evidence does not justify a 1.0.21 minimum
+or establish complete prime-order subgroup validation in 1.0.21/1.0.22.
 The conversion function itself does not call an explicit canonical-encoding
 predicate; all non-canonical encodings, including the complete y=p..p+18
 range and sign-bit variants, must therefore be rejected by the exact Native
@@ -476,6 +480,15 @@ or Runtime conformance test gates below.
    handling, canonical ring parser/order enforcement, and actual Runtime
    compatibility behavior once those components are separately authorized.
    The tests must not be used to weaken the validation rules.
+
+The custom public-key validator source is isolated and not integrated. Its
+deterministic-key `[L]P` failure was traced to fixed-width field subtraction
+underflow and corrected; local PHP 8.0-8.5 CLI suites and independent
+affine-oracle comparisons pass. The dedicated GitHub Actions workflow,
+architecture decision, and independent cryptographic review remain open. It
+must not be used as a trust-ring gate until those gates and separate
+implementation authorization are complete. This implementation status does
+not alter the strict ADR-004 contract or authorize Phase 3.
 
 ## Approval gate
 

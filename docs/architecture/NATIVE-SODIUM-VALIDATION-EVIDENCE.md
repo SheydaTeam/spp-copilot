@@ -9,18 +9,22 @@ WordPress compatibility functions, shell-based verification, and custom
 cryptography are excluded.
 
 The Native Sodium workflow is
-`.github/workflows/native-sodium-evidence.yml`. It defines PHP 8.0-8.5 jobs,
-but no job has been run. Local execution is limited to PHP 8.5.13 CLI with
-Native Sodium/libsodium 1.0.18. A passing CLI run is not evidence that
-PHP-FPM, Apache, or another customer/installer SAPI loads the extension.
+`.github/workflows/native-sodium-evidence.yml`. It defines PHP 8.0-8.5 jobs
+and explicitly requires the Native Sodium extension, but no GitHub Actions
+job has been run successfully. The evidence suite has now run locally on
+PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13 CLI. Each run passed
+13 tests / 282 assertions with one accurately reported skip: these builds
+still load Sodium under `php -n`, so a no-Sodium subprocess was unavailable.
+A passing CLI run is not evidence that PHP-FPM, Apache, or another
+customer/installer SAPI loads the extension.
 
 Fixture and harness integrity hashes (SHA-256):
 
-- `tests/native-sodium/fixtures/public-key-vectors.php`: `407ce23af4d8857a2a095dfb3ed3149a28c50a5bf749f9f5f5ebf9f61f989d55`
-- `tests/native-sodium/NativeSodiumEvidenceTest.php`: `d2977cea1f921823efe858e417c426145ffe9be2d991e488ea5c8a0159901e87`
+- `tests/native-sodium/fixtures/public-key-vectors.php`: `a31a9b705dcb9456321605b9d36d7ffec7c57679864777c19359016d3424de7e`
+- `tests/native-sodium/NativeSodiumEvidenceTest.php`: `34b602794a65e55c210a1731c9864ce9787a4ae6c935108e05be1e096085c722`
 - `tests/native-sodium/MaximumTranscript.php`: `74ccb6af9b06d666a43028f4e35d467c9f2b80e566dfff2a77b1ecc88b15f941`
-- `tests/native-sodium/probe.php`: `cc979f871f4191f0987d326e98b9d2deb99766fe3dc6759817ee2f56765bcc97`
-- `.github/workflows/native-sodium-evidence.yml`: `f8502ea57b6674c64854bb4fec176edb2af3ee05e736af38d3f780bfe82f92ef`
+- `tests/native-sodium/probe.php`: `c6b3fcb6802854db23ea460834b3bff19f8510b1acd3c8295927d3d56cd47070`
+- `.github/workflows/native-sodium-evidence.yml`: `47adca463f033330540109c90a565c51d0ddd8ff85ede5487cb7d6d58bdbac13`
 
 ## A. PHP API capability
 
@@ -107,8 +111,9 @@ with sign 0 and sign 1 for each y. They are listed as exact 32-byte
 hexadecimal strings in `fixtures/public-key-vectors.php`. On PHP 8.5.13/
 libsodium 1.0.18, all 38 conversion calls were rejected. These are finite
 exhaustive tests of the 19 allowed 255-bit y residues, not a proof of all
-possible canonical encodings. Independent source review is the basis for
-canonicality of the conversion helper, and PHP 8.0-8.4 have not run.
+possible canonical encodings. These vectors passed on local PHP 8.0-8.5 CLI
+builds, but independent source review remains necessary because the conversion
+helper does not explicitly establish canonicality.
 
 Independent Edwards25519 affine arithmetic validated a standard base point
 B and order-8 torsion point T=the existing `26e895...fc05` small-order
@@ -168,12 +173,12 @@ local PHP build and does not imply full product/SAPI support.
 
 | PHP | Extension availability | Native detached verification | Strict public-key validation | ADR-004 negative vectors | WordPress interoperability | Actual CI execution |
 |---|---|---|---|---|---|---|
-| 8.0 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
-| 8.1 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
-| 8.2 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
-| 8.3 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
-| 8.4 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
-| 8.5 | PASS (CLI only) | PASS (CLI only) | BLOCKED (local vectors pass; full contract and SAPI matrix unconfirmed) | PASS (local PHP API vectors) | NOT RUN | NOT RUN |
+| 8.0 | PASS (local CLI) | PASS (13 tests / 282 assertions) | Listed vectors pass locally; complete contract not confirmed | PASS (local vectors) | NOT RUN | NOT RUN |
+| 8.1 | PASS (local CLI) | PASS (13 tests / 282 assertions) | Listed vectors pass locally; complete contract not confirmed | PASS (local vectors) | NOT RUN | NOT RUN |
+| 8.2 | PASS (local CLI) | PASS (13 tests / 282 assertions) | Listed vectors pass locally; complete contract not confirmed | PASS (local vectors) | NOT RUN | NOT RUN |
+| 8.3 | PASS (local CLI) | PASS (13 tests / 282 assertions) | Listed vectors pass locally; complete contract not confirmed | PASS (local vectors) | NOT RUN | NOT RUN |
+| 8.4 | PASS (local CLI) | PASS (13 tests / 282 assertions) | Listed vectors pass locally; complete contract not confirmed | PASS (local vectors) | NOT RUN | NOT RUN |
+| 8.5 | PASS (local CLI) | PASS (13 tests / 282 assertions) | Listed vectors pass locally; complete contract not confirmed | PASS (local vectors) | NOT RUN | NOT RUN |
 
 PHP source inspection establishes API-wrapper availability, not that an
 extension is built, enabled, and correctly linked in a release or hosting
@@ -181,9 +186,80 @@ environment. Every release candidate must test the actual PHP-FPM, Apache,
 installer, or other SAPI that will execute protected products. CLI-only
 success is insufficient.
 
+### 1.0.21/1.0.22 findings and minimum-version assessment
+
+The proposed 1.0.21 floor does **not** follow from the official tags
+inspected: the official 1.0.20-FINAL, 1.0.21-FINAL, and 1.0.22 sources use
+the older `ge25519_mul_l()`-plus-`fe25519_iszero(pl.X/Y/Z)` shape, not a
+complete `crypto_sign_ed25519_pk_to_curve25519()` redesign. Exact inspected
+commits are:
+
+- libsodium 1.0.20-FINAL: `93a7d0d41fe2e32409b5d00386946f491750b7de`
+- libsodium 1.0.21-FINAL: `3e7548c62f68909461a67f396be0494584a7aae4`
+- libsodium 1.0.22: `77e1ce5d6dee871c49ef211222ba18ef0c486bda`
+
+The conversion function in each tag calls
+`ge25519_has_small_order()`,
+`ge25519_frombytes_negate_vartime()`, and
+`ge25519_is_on_main_subgroup()`. It does not call `ge25519_is_canonical()`
+and does not expose a direct canonicality check. Therefore neither 1.0.21
+nor 1.0.22 source establishes the independent canonical-encoding requirement
+merely because point decoding fails or succeeds.
+
+The upstream official regression point `090000...0000` is now included in
+the fixture. It is also present in the upstream core-Ed25519 test vectors.
+Actual C conversion calls returned `-1` (rejected) with locally built static
+libsodium 1.0.20-FINAL, 1.0.21-FINAL, and 1.0.22. Local PHP 8.5.13/libsodium
+1.0.18 also rejected it. These results support a stronger subgroup check
+in the actual 1.0.18+ builds, but they do not prove rejection of every
+mixed-order point.
+
+The official libsodium master source contains commit
+`c5717543ad05c70dcc97df7ea08b497d5afc2c86`
+(`ed25519 subgroup membership: use the Divide-and-Pair method`). It replaces
+the old `[L]P` result predicate with a direct Divide-and-Pair method and
+is not present in the 1.0.22 tag. Requiring 1.0.21 is therefore not a source-
+level substitute for this unreleased direct subgroup fix.
+
+The previous P_k vectors are not valid evidence that 1.0.18 rejects all
+mixed-order classes. Independent affine arithmetic showed that their `[L]P`
+results have torsion orders 8, 4, 8, 2, 8, 4, and 8. The old helper can
+detect these particular classes by seeing a non-identity `[L]P`; the
+upstream `090000...0000` vector is a separate official regression case.
+The P_k set omitted that critical case, but the P_k set has been retained
+and expanded with the official vector. No claim is made that P_k or 09
+exhausts all mixed-order points.
+
+### Library-version reporting
+
+PHP 8.0-8.5 register `SODIUM_LIBRARY_VERSION` in the Sodium module startup
+and expose it as a string. The local PHP build returned `1.0.18`. PHP source
+inspection found no separate PHP wrapper for the linked implementation;
+the value is reported by libsodium's `sodium_version_string()`. A normal
+`version_compare()` can compare dotted releases, but it cannot prove the
+binary was not backported or patched: distribution vendors may return a
+distro-prefixed string or retain the upstream version while backporting a
+subgroup fix. The production preflight must test the actual loaded
+`SODIUM_LIBRARY_VERSION`, native function origin, and regression behavior,
+and must reject unknown/unparseable versions rather than inferring support
+from package or CLI naming. This preflight is not implemented.
+
+No hosting-wide availability survey was performed. A 1.0.21 minimum remains
+an unratified deployment policy, and 1.0.21/1.0.22 are not sufficient alone
+to establish strict mixed-order validation under this ADR's complete
+contract.
+
 ## C. Strict validation conclusion
 
 `STRICT_VALIDATION_NOT_CONFIRMED`
+
+The existing 1.0.18 environment rejects the complete known fixture set,
+including all 38 non-canonical encodings and the official 09 regression.
+Locally built 1.0.20, 1.0.21, and 1.0.22 C probes also rejected 09. This is
+evidence of a common Y/Z and exact-vector behavior, not evidence that
+1.0.21 alone was the fix or that the conversion primitive rejects every
+mixed-order point. The direct full subgroup fix is not in an official
+1.0.21/1.0.22 tag inspected here.
 
 `sodium_crypto_sign_ed25519_pk_to_curve25519()` is the only inspected
 PHP-level Native Sodium candidate. The local 8.5.13 / libsodium 1.0.18 test
@@ -191,15 +267,17 @@ passed both accepted keys and all listed negative vectors, including all 38
 non-canonical y/sign-bit encodings. Source review confirms conversion failure
 for malformed point decoding and small-order/subgroup checks in 1.0.18, but
 the conversion path does not explicitly call the canonical-encoding
-predicate. No PHP 8.0-8.4 job, actual web SAPI, separate mixed-order vector,
-or WordPress integration run has established the complete ADR-004 contract.
+predicate. No successful GitHub Actions job, actual web SAPI, exhaustive
+mixed-order set, or WordPress integration run has established the complete
+ADR-004 contract.
 
 There is no PHP binding for the libsodium C
 `crypto_core_ed25519_is_valid_point()` function, and emulating it is
-prohibited. The available evidence does not establish that the selected
-Native PHP API is unsatisfiable, but it also does not justify claiming that
-the full strict contract is met. Do not add a custom validator or weaken
-ADR-004 to bridge this evidence gap.
+prohibited within the Native Sodium evidence path. The available evidence
+does not establish that the selected Native PHP API is unsatisfiable, but it
+also does not justify claiming that the full strict contract is met. A
+separate custom public-key validator was later authorized and implemented in
+isolation; it does not change this Native Sodium evidence or weaken ADR-004.
 
 ## D. PHP test, transcript, and performance evidence
 
@@ -207,7 +285,7 @@ Locally executed:
 
 | Command | Observed result |
 |---|---|
-| `vendor/bin/phpunit --configuration tests/native-sodium/phpunit.xml` | 13 tests, 280 assertions; passed; 1 no-Sodium subprocess test skipped because this PHP build still loads Sodium under `php -n` |
+| `vendor/bin/phpunit --configuration tests/native-sodium/phpunit.xml` | 13 tests, 282 assertions; passed; 1 no-Sodium subprocess test skipped because this PHP build still loads Sodium under `php -n` |
 | Two independent `php tests/native-sodium/probe.php` processes followed by `diff` | Identical output; RFC 8032 vectors and all listed conversion outcomes matched |
 | `php tests/native-sodium/benchmark.php` | Completed on PHP 8.5.13 CLI / libsodium 1.0.18 |
 
@@ -239,17 +317,33 @@ Local benchmark evidence (no extrapolation to other PHP versions):
 | Cache / phase | No application cache; first call measured separately, batches warm |
 | Scope | PHP CLI API microbenchmark only; not Runtime/full-request performance |
 
-The test workflow has not produced CI results or benchmark artifacts. No
-results are claimed for PHP 8.0-8.4.
+The Native Sodium workflow was executed as GitHub Actions run
+[`47429039053`](https://github.com/SheydaTeam/spp-copilot/actions/runs/47429039053)
+on `9dc733cc3540bff7b51fe7468dcf078f2ab4fd19`; the run failed. PHP 8.0-8.3
+stopped during dependency installation because the lock selected
+`doctrine/instantiator` 2.2.0, which requires PHP `^8.4`. PHPUnit 9.6 permits
+either Instantiator `^1.5.0` or `^2`; adding the development-only root
+constraint `doctrine/instantiator:^1.5` and locking version 1.5.0 resolves
+that installation incompatibility without changing the customer Runtime
+dependency model. A locked Composer install succeeded under PHP 8.0.30, and
+platform checks passed on PHP 8.0-8.5.
+
+The original PHP 8.4/8.5 test failure came from requiring a no-Sodium
+subprocess even though those PHP builds load Sodium under `php -n`. The
+test now reports that environment limitation as a skip. The Native Sodium
+workflow still explicitly requests the real `sodium` extension, and the
+local native-origin tests verify internal PHP extension functions; no
+userland compatibility function is treated as Native Sodium. The Native
+Sodium workflow itself has not been rerun remotely. Its jobs do not execute
+the isolated custom validator.
 
 ### No-Sodium and WordPress interoperability boundary
 
-The local no-Sodium test is skipped because the local PHP process still loads
-Sodium under `php -n`. The CI job sets
-`NATIVE_SODIUM_EVIDENCE_CI=1` so the negative case fails rather than silently
-skipping if the CI runner cannot start a no-Sodium process. That workflow is
-not yet run. The test only simulates the native-origin preflight rule and a
-bytecode-execution sentinel; it is not production Runtime behavior.
+The no-Sodium test is skipped when the PHP build still loads Sodium under
+`php -n`; the skip is reported by PHPUnit and does not invalidate the
+independent custom-validator workflow. The test only simulates the
+native-origin preflight rule and a bytecode-execution sentinel; it is not
+production Runtime behavior.
 
 No WordPress installation or actual `sodium_compat` implementation was
 loaded. The harness does not test WordPress with Native Sodium, WordPress
@@ -295,3 +389,28 @@ Release Engineering's outstanding values and owners are itemized in
 - **Phase 3:** **Blocked / Not Authorized.** No Runtime cryptographic code,
   Runtime preflight, package loader/VM behavior, or encryption was
   implemented or enabled.
+
+## G. Custom validator implementation boundary
+
+The separately authorized custom public-key validator remains isolated and
+is not wired into package verification or Runtime trust rings. Its initial
+deterministic prime-order fixture failure was traced to a field-subtraction
+underflow that dropped a high zero byte. The field value is now restored to
+32 bytes, with a durable regression. The independent Python affine oracle
+classifies the exact fixture as a valid non-identity prime-order point and
+compares each scalar state against the production implementation.
+
+On PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13 CLI, the corrected
+custom suite passes 12 tests / 1,148 assertions. A standalone arbitrary-
+precision oracle passes 190 field comparisons, independently classifies 32
+deterministic keys, and matches 326 scalar-operation states per point for
+the failing fixture, two RFC keys, seven mixed-order vectors, and base point
+on all six versions. The separate custom-validator GitHub Actions workflow
+has not yet run; no independent cryptographic audit has occurred.
+
+The custom validator remains unintegrated, and its status is
+`CUSTOM_VALIDATOR_CORRECTNESS_CONFIRMED_PENDING_COMPATIBILITY`. This does not
+close the Native Sodium strict-key evidence gap, authorize a trust-ring gate,
+or change the Proposed status of ADR-003 or ADR-004. See
+`CUSTOM-ED25519-SCALAR-MULTIPLICATION-INVESTIGATION.md` for exact
+reproduction commands, arithmetic evidence, and limitations.
