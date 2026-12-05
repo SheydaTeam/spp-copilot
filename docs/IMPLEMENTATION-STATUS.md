@@ -4,10 +4,23 @@
 
 **Phase 3 — SPB Container, Package Validation & Digital Signatures**
 
-Status: **READY_FOR_MAINTAINER_PHASE_3_AUTHORIZATION**
+Status: **IN_PROGRESS — SPB container, META, signing, package API, and native-Sodium boundary**
 
-Readiness is not implementation authorization. Phase 3 has not started; work
-must remain paused until separately authorized.
+Phase 3 implementation has started after maintainer authorization. It does not
+integrate Runtime trust, the custom public-key validator, VM execution, or
+encryption.
+
+## Phase 3 implementation checkpoint
+
+- Implemented ADR-001 container parsing and canonical serialization.
+- Implemented ADR-014 META parsing, TLV validation, CBM validation, and
+  compiler-build-ID helpers.
+- Implemented ADR-002 transcript construction and exact 82-byte SIGN envelope.
+- Implemented Builder, bounded Reader, PackageInspector, and read-only CLI.
+- Implemented native-Sodium preflight and detached-signature verification
+  boundary. Verification results do not establish package trust or key trust.
+- No VM, Runtime trust ring, custom public-key validator integration, or
+  encryption implementation was added.
 
 ## Current verified evidence — 2026-12-05
 
