@@ -2,6 +2,7 @@
 
 **Status:** Revised MVP draft\
 **Runtime target:** PHP 8.0--8.5\
+**Required architecture:** 64-bit PHP; `PHP_INT_SIZE MUST equal 8.`\
 **Implementation:** PHP Runtime/VM with mandatory native PHP Sodium\
 **Licensing:** Not part of this runtime; راست‌چین integration remains
 external
@@ -22,8 +23,11 @@ administrator from patching or instrumenting the runtime.
 
 -   Minimum supported PHP: 8.0.
 -   Maximum supported PHP: 8.5.
+-   `PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported.
+-   This policy applies to the custom cryptographic component wherever it
+    executes and to every future customer Runtime that includes it.
 -   CI must run the full runtime suite on PHP 8.0, 8.1, 8.2, 8.3, 8.4,
-    and 8.5.
+    and 8.5, all on 64-bit environments.
 -   Runtime source must parse and execute on PHP 8.0.
 -   The native PHP `sodium` extension is mandatory in the actual SAPI
     executing protected products. It may be compiled into PHP or loaded
@@ -90,6 +94,16 @@ license state is part of SPP Runtime.
 
 ## 4. Bootstrap and loading
 
+Before loading a protected SPB package, validating a trust ring, performing
+custom Ed25519 public-key validation, verifying a detached signature, or
+executing protected bytecode, a future Runtime MUST check
+`PHP_INT_SIZE === 8`. This architecture preflight must run in the actual SAPI
+executing the protected product. On failure it must stop before any of those
+operations and report the stable diagnostic proposed in Section 11:
+`SPP-RT-PLATFORM-64BIT-REQUIRED`. This diagnostic is proposed, not an
+already-registered identifier. Do not implement this preflight in the current
+work.
+
 The bootstrap must: 1. load runtime classes using a deterministic local
 mechanism; 2. register protected package entry points; 3. resolve
 package paths only from trusted product configuration; 4. reject path
@@ -103,21 +117,24 @@ Runtime initialization must be idempotent within a PHP request.
 
 Required order:
 
-1. Run the mandatory Native Sodium preflight before package verification.
-2. Read the bounded header.
-3. Validate magic, format version, header length, and flags.
-4. Validate section-directory bounds and section count.
-5. Validate package metadata using bounded parsing.
-6. Validate all package structure, including zero padding, before any
+1. Check `PHP_INT_SIZE === 8` in the actual execution SAPI. Stop with the
+   proposed architecture diagnostic before loading a package if the check
+   fails.
+2. Run the mandatory Native Sodium preflight before package verification.
+3. Read the bounded header.
+4. Validate magic, format version, header length, and flags.
+5. Validate section-directory bounds and section count.
+6. Validate package metadata using bounded parsing.
+7. Validate all package structure, including zero padding, before any
    bytecode execution.
-7. Calculate section digests.
-8. Validate the selected trust-ring key using the Native Sodium
+8. Calculate section digests.
+9. Validate the selected trust-ring key using the Native Sodium
    public-key validation path required by ADR-004.
-9. Verify the Ed25519 signature using the direct native PHP call
+10. Verify the Ed25519 signature using the direct native PHP call
    `sodium_crypto_sign_verify_detached($signature, $message, $publicKey)`.
-10. Validate section structure, symbol indexes, instruction boundaries,
+11. Validate section structure, symbol indexes, instruction boundaries,
     and branch targets.
-11. Create the execution context and run the selected entry point.
+12. Create the execution context and run the selected entry point.
 
 Never execute partially verified bytecode. Never trust unverified
 metadata to allocate unbounded memory or choose arbitrary files.
@@ -280,6 +297,10 @@ enabled.
 
 Diagnostics must not disclose original source code, private keys,
 encryption keys, decrypted payloads, or sensitive customer data.
+`SPP-RT-PLATFORM-64BIT-REQUIRED` is proposed for a future architecture
+preflight; it is not currently registered or implemented. The preflight must
+run before protected package loading, trust-ring validation, custom Ed25519
+public-key validation, detached signature verification, or bytecode execution.
 
 ## 12. Caching and memory
 
@@ -315,6 +336,8 @@ documented API/SDK.
 ## 14. Runtime acceptance criteria
 
 -   Runtime executes on PHP 8.0--8.5.
+-   Runtime executes only when `PHP_INT_SIZE === 8`; 32-bit PHP is
+    unsupported.
 -   Native PHP Sodium is available and passes its preflight in the actual
     product SAPI on PHP 8.0--8.5.
 -   No proprietary extension or binary loader is required.

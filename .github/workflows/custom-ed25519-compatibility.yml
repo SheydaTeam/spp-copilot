@@ -21,6 +21,15 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: dom, mbstring, xml, xmlwriter
           coverage: none
+      - name: Require 64-bit PHP
+        run: |
+          php -r '
+          if (PHP_INT_SIZE !== 8) {
+              fwrite(STDERR, "Unsupported test environment: PHP_INT_SIZE must equal 8; got " . PHP_INT_SIZE . PHP_EOL);
+              exit(1);
+          }
+          printf("PHP %s; PHP_INT_SIZE=%d; SAPI=%s\n", PHP_VERSION, PHP_INT_SIZE, PHP_SAPI);
+          '
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -46,6 +55,8 @@ jobs:
           ], text=True))
           if not php["version"].startswith(os.environ["EXPECTED_PHP_VERSION"] + "."):
               raise SystemExit("The installed PHP version does not match the matrix entry.")
+          if php["int_size"] != 8:
+              raise SystemExit("Unsupported test environment: PHP_INT_SIZE must equal 8.")
           composer_version = subprocess.check_output(
               ["composer", "--version"], text=True
           ).strip()
@@ -60,6 +71,7 @@ jobs:
               "os": platform.platform(),
               "operating_system": platform.system(),
               "architecture": platform.machine(),
+              "php_int_size": php["int_size"],
               "composer_version": composer_version,
               "source_revision": source_revision,
               "test_command": "vendor/bin/phpunit --configuration tests/custom-ed25519/phpunit.xml --do-not-cache-result --log-junit custom-ed25519-evidence/custom-validator-junit.xml",
@@ -106,13 +118,17 @@ jobs:
               raise SystemExit("JUnit report is missing; PHPUnit did not produce test counts.")
           root = ET.parse(path).getroot()
           cases = root.findall(".//testcase")
+          if not cases:
+              raise SystemExit("JUnit report contains no test cases.")
           report = {
               "tests": len(cases),
+              "passed": len(cases) - len(root.findall(".//failure")) - len(root.findall(".//error")) - len(root.findall(".//skipped")),
               "assertions": sum(int(case.attrib.get("assertions", 0)) for case in cases),
               "failures": len(root.findall(".//failure")),
               "errors": len(root.findall(".//error")),
               "skipped": len(root.findall(".//skipped")),
           }
+          report["result"] = "PASS" if report["failures"] == 0 and report["errors"] == 0 and report["skipped"] == 0 else "FAIL_OR_SKIPPED"
           pathlib.Path("custom-ed25519-evidence/test-summary.json").write_text(
               json.dumps(report, indent=2) + "\n", encoding="utf-8"
           )

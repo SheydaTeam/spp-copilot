@@ -31,7 +31,11 @@
 
 The table describes the intended future CI contract. It is not a claim of
 tested compatibility. Until environments and CI exist, mark versions
-`NOT TESTED`.
+`NOT TESTED`. Every PHP matrix job must run on 64-bit PHP:
+`PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported. Record
+PHP version, `PHP_INT_SIZE`, OS, architecture, SAPI, and test results for each
+job. A different integer size is an unsupported test environment and must
+fail, not skip cryptographic tests.
 
 ## Test invariants
 
@@ -151,11 +155,13 @@ The independent Python affine oracle passed 190 field comparisons and
 compared 326 scalar states for each of the failing fixture, two RFC keys,
 seven mixed-order points, and the base point on every version. It also
 independently classified all 32 deterministic keys. The dedicated workflow
-is `.github/workflows/custom-ed25519-compatibility.yml`; GitHub `main` does
-not yet contain that workflow, and dispatch returned HTTP 404. No remote run
-or artifact is claimed. A current PHP 8.5.13 CLI rerun passed the suite,
-field/scalar oracle, and fixture classifications. The previous local
-PHP 8.0-8.5 matrix remains local CLI evidence only.
+is `.github/workflows/custom-ed25519-compatibility.yml`; GitHub Actions run
+`47515256657` subsequently completed all six PHP jobs successfully at source
+revision `ff40af1669523c43b76c561d1e2433e89a2bab36`. This is remote evidence
+for that revision only, not for uncommitted changes. A current PHP 8.5.13 CLI
+rerun passed the suite, field/scalar oracle, and fixture classifications.
+The custom validator, field, and point entry points must reject execution
+unless `PHP_INT_SIZE === 8`; no 32-bit jobs are permitted.
 
 Cold-process/repeated validation measurements and source-derived operation
 counts are recorded separately in `CUSTOM-ED25519-PERFORMANCE-REVIEW.md`;

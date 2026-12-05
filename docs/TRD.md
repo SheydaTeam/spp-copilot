@@ -5,6 +5,7 @@
 **Document status:** Revised architecture baseline\
 **Specification version:** 1.1\
 **Runtime target:** PHP 8.0--8.5\
+**PHP architecture:** 64-bit only; `PHP_INT_SIZE MUST equal 8.`\
 **Execution model:** PHP Runtime and VM; native PHP Sodium extension
 required; no proprietary extension, binary loader, or shell access\
 **Licensing:** Externalized to راست‌چین (RTL-Theme); SPP does not
@@ -63,6 +64,10 @@ details.
   Maximum supported customer PHP      PHP 8.5
   version                             
 
+  Required PHP integer width          64-bit only; `PHP_INT_SIZE MUST
+                                      equal 8.` 32-bit PHP environments
+                                      are unsupported.
+
   Runtime implementation              PHP Runtime and VM; Native Sodium
   required for cryptography
 
@@ -96,7 +101,8 @@ details.
 PHP 8.0--8.5 support means the same supported product package must run
 correctly on each declared PHP minor version, unless a package manifest
 explicitly narrows its compatibility range. It does not mean every PHP
-8.x language feature is supported by the compiler.
+8.x language feature is supported by the compiler. Supported PHP versions
+require 64-bit PHP; PHP 8.0--8.5 support does not include 32-bit platforms.
 
 ## 4. System components
 
@@ -153,6 +159,7 @@ The implementation must treat typing mode as a PHP semantic property, not as a s
 ### 5.2 Customer environment
 
 -   PHP 8.0 through PHP 8.5.
+-   `PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported.
 -   Standard WordPress-compatible web server and PHP SAPI.
 -   No proprietary PHP extension or binary loader.
 -   The native PHP `sodium` extension is mandatory for protected execution.
@@ -168,11 +175,19 @@ The implementation must treat typing mode as a PHP semantic property, not as a s
 
 The extension requirement applies to the actual PHP SAPI serving the
 WordPress site. CLI and PHP-FPM/Apache configurations can load different
-extensions, so a CLI check is not sufficient proof for a website. The product
-Runtime's preflight is authoritative for protected execution. Customers whose
-host does not provide Native Sodium must ask the provider to enable it for the
-site or move the product to a compatible environment; SPP does not promise
-that shared hosting providers support it.
+extensions and PHP builds, so CLI success is not sufficient proof for a
+website. The architecture requirement applies to the actual PHP SAPI
+executing the protected product. Future Runtime preflight is authoritative
+for protected execution and must check `PHP_INT_SIZE === 8` and Native Sodium
+in that SAPI before loading protected artifacts or executing protected code.
+Customers and hosting providers must check the web SAPI's PHP version,
+`PHP_INT_SIZE`, Native Sodium extension status, and required native Sodium
+functions. Do not expose a public `phpinfo()` page; use a restricted,
+temporary diagnostic or provider-side check and remove it afterward.
+Customers whose host does not provide Native Sodium or 64-bit PHP must ask
+the provider whether the website SAPI can be configured compatibly or move
+the product to a compatible environment. SPP does not promise that shared
+hosting providers support these configurations.
 
 ### 5.3 Runtime compatibility policy
 
@@ -180,7 +195,8 @@ The Runtime source must be syntactically valid on PHP 8.0. It may use
 only PHP APIs available in PHP 8.0, plus the required native Sodium
 extension APIs documented by ADR-003. Cryptographic operations must not
 have a fallback. CI must execute the complete Runtime and Native Sodium
-compatibility suites on PHP 8.0--8.5.
+compatibility suites on 64-bit PHP 8.0--8.5. `PHP_INT_SIZE MUST equal 8.`
+32-bit PHP environments are unsupported.
 
 The compiler may understand newer syntax only when it can lower that
 syntax into semantics supported by the runtime. The compiler must reject

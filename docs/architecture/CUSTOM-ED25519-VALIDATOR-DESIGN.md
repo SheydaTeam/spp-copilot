@@ -16,16 +16,22 @@ Detached signatures continue to use Native PHP Sodium.
 
 ## Platform contract
 
-The current implementation returns `false` unless
-`PHP_INT_SIZE === 8`. Project requirements specify PHP 8.0-8.5 but do not
-state a 32-bit or 64-bit architecture requirement. The custom arithmetic
-uses byte values rather than wide limbs: the largest schoolbook coefficient
-is `32 * 255^2 = 2,080,800`, and the corresponding carry is below 8,200.
-Other byte sums and shifts are smaller. These bounds fit a signed 32-bit
-integer, so source inspection has not identified a mathematical dependency
-on signed 64-bit arithmetic. However, the existing guard rejects 32-bit PHP
-and no 32-bit runtime was available to test it. Do not remove the guard or
-declare a new architecture requirement without maintainer approval.
+The approved product policy supports PHP 8.0–8.5 on 64-bit PHP only.
+`PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported. This
+policy applies wherever this compiler component executes and to every future
+customer Runtime that includes it. It is not inferred from arithmetic limits:
+the largest schoolbook coefficient is `32 * 255^2 = 2,080,800`, and the
+corresponding carry is below 8,200, but these bounds do not authorize a
+32-bit implementation.
+
+The public validator rejects unsupported architecture with `false`. Field
+and point arithmetic APIs also check the architecture before performing
+cryptographic operations and fail closed by throwing a controlled
+`RuntimeException`; the validator catches that condition and returns `false`.
+No floating-point fallback is used. A future Runtime must independently
+preflight the actual execution SAPI before protected package loading, trust
+ring validation, custom public-key validation, signature verification, or
+bytecode execution. That Runtime preflight is not implemented here.
 
 The public method must not throw an input-dependent exception.
 
@@ -48,9 +54,7 @@ integers:
 - Carry propagation stays in the 8-bit byte range.
 
 This representation avoids platform-dependent limb construction and uses no
-GMP or BCMath. Intermediate arithmetic bounds fit signed 32-bit values, but
-the current public API guard still restricts execution to 64-bit PHP pending
-the architecture decision above.
+GMP or BCMath. Arithmetic remains unchanged by the architecture policy.
 
 ## Modular reduction
 
@@ -180,7 +184,8 @@ The result of `[L]P` is tested against the identity representation.
 For public input, accept only if:
 
 1. Input length is exactly 32.
-2. `PHP_INT_SIZE === 8` under the current implementation guard.
+2. `PHP_INT_SIZE === 8` under the approved product policy and implementation
+   guard.
 3. y is canonical and less than p.
 4. Point decoding succeeds.
 5. Sign bit and round-trip encoding match exactly.
@@ -200,8 +205,8 @@ returns false and never enters Native Sodium for trust decision purposes.
 - Subgroup: exactly 253 point doubles/additions.
 - One validation has bounded loop and allocation counts.
 - No caches or persistent state are required.
-- 32-bit PHP currently fails closed because of the explicit architecture
-  guard; whether the project intends to support 32-bit PHP is unresolved.
+- 32-bit PHP is unsupported and fails closed through the explicit
+  architecture guards.
 
 ## Implementation invariant
 
@@ -221,10 +226,11 @@ non-canonical vectors.
 
 The custom suite and independent field/scalar oracle passed locally on
 PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13 CLI, all Linux
-x86_64 with `PHP_INT_SIZE=8`. The GitHub Actions compatibility workflow is
-not present on remote `main`; dispatch returned HTTP 404. No 32-bit runtime
-was tested. These results are executable correctness checks, not a formal
-proof or independent cryptographic audit.
+x86_64 with `PHP_INT_SIZE=8`. GitHub Actions run `47515256657` passed all six
+matrix jobs at source revision `ff40af1669523c43b76c561d1e2433e89a2bab36`;
+it does not verify subsequent worktree changes. No 32-bit runtime was tested
+because PHP 32-bit is unsupported. These results are executable correctness
+checks, not a formal proof or independent cryptographic audit.
 The component remains isolated and is not approved for Runtime or trust-ring
 integration. See
 `CUSTOM-ED25519-INDEPENDENT-REVIEW-PACKAGE.md` for exact matrix, benchmark,

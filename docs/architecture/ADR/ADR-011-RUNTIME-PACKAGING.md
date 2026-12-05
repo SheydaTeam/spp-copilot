@@ -6,7 +6,8 @@
 ## Context
 
 The Runtime must execute locally and must not require Composer on customer
-hosting.
+hosting. It supports PHP 8.0--8.5 on 64-bit PHP only:
+`PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported.
 
 ## Problem
 
@@ -27,7 +28,8 @@ only approved loader interfaces.
 ## Consequences
 
 The Runtime distribution must have a stable manifest and PHP 8.0-compatible
-syntax.
+syntax. Its future preflight must check architecture in the PHP SAPI that
+executes the protected product before package loading or protected execution.
 
 ## Security implications
 

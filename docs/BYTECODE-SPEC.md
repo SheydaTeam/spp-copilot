@@ -4,6 +4,7 @@
 **Format:** SPB (Sheyda Protected Binary)\
 **Specification version:** 1.1-draft\
 **Target runtime:** PHP 8.0--8.5
+**Required architecture:** 64-bit PHP; `PHP_INT_SIZE MUST equal 8.`
 
 ## 1. Scope
 
@@ -306,9 +307,18 @@ Tests must cover `add_action`, `add_filter`, `remove_action`, and
 
 ## 12. PHP 8.0--8.5 compatibility policy
 
-The runtime compatibility range is PHP 8.0--8.5. Bytecode semantics must
-not rely on an engine behavior that differs across those versions unless
-version-gated behavior is explicit.
+The runtime compatibility range is PHP 8.0--8.5 on 64-bit PHP only.
+`PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported.
+Bytecode semantics must not rely on an engine behavior that differs across
+those versions unless version-gated behavior is explicit. PHP 8.0--8.5
+compatibility does not imply support for both 32-bit and 64-bit platforms.
+
+A future Runtime must perform the architecture preflight before loading an
+SPB package, validating its trust ring or any custom Ed25519 public key,
+verifying a detached signature, or executing protected bytecode. The required
+check is `PHP_INT_SIZE === 8`; failure must stop processing with the proposed
+diagnostic `SPP-RT-PLATFORM-64BIT-REQUIRED`. The diagnostic is not yet
+registered, and this specification does not authorize implementation now.
 
 Compiler language support is independent of the runtime version range. A
 syntax feature introduced after PHP 8.0 may be supported only if: 1. the

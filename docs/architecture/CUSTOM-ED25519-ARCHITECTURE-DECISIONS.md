@@ -1,95 +1,65 @@
 # Custom Ed25519 Validator — Architecture Decisions
 
-**Status:** Maintainer decision required; no architecture option is approved.
+**Status:** Maintainer-approved product compatibility policy
+**Decision date:** 2026-12-05
 
-This memo records the PHP integer-width decision required before the custom
-validator can be considered compatible with every project-supported host. It
-does not change the validator, Runtime requirements, or either ADR.
+## Decision: 64-bit PHP is mandatory
 
-## Current evidence
+The maintainer has approved this architecture decision for the custom
+cryptographic component:
 
-- Project documents (`TRD.md`, `RUNTIME-SPEC.md`, and ADR-009) declare PHP
-  8.0-8.5 but do not declare 32-bit or 64-bit PHP support.
-- `Ed25519PublicKeyValidator::validate()` returns `false` unless
-  `PHP_INT_SIZE === 8`.
-- Field arithmetic uses byte strings and base-256 coefficients. The largest
-  schoolbook coefficient is `32 * 255^2 = 2,080,800`; source-bound analysis
-  puts carry, byte sums, and shifts well below signed 32-bit limits.
-- No 32-bit PHP runtime has been tested. Source bounds are not a runtime
-  compatibility result.
-- Local PHP 8.0.30-8.5.13 evidence is Linux x86_64 CLI with
-  `PHP_INT_SIZE=8`. The remote workflow file is not present on GitHub `main`;
-  dispatch returned HTTP 404. No remote compatibility result exists.
+- Supported PHP versions remain PHP 8.0–8.5.
+- `PHP_INT_SIZE MUST equal 8.`
+- 32-bit PHP environments are unsupported.
+- This policy applies wherever the compiler's custom cryptographic component
+  executes and to every future customer Runtime that includes it.
+- No 32-bit compatibility implementation is planned.
+- Supporting 32-bit PHP in the future requires a new maintainer-approved
+  architecture decision, an independent arithmetic design, and a complete
+  security and compatibility review.
 
-## Option A — explicitly require 64-bit PHP
+This is a product compatibility policy, not a temporary implementation
+limitation. Source-level arithmetic bounds that may fit in signed 32-bit
+integers do not override this decision or establish 32-bit product support.
 
-Retain the existing architecture guard and make the requirement explicit in
-the product contract.
+## Future change requirements
 
-Required follow-up after maintainer approval:
+Any proposal to support 32-bit PHP must first receive a new maintainer-approved
+architecture decision. It must include an independent arithmetic design and
+complete security and compatibility review, including execution on every
+claimed PHP version and SAPI. Until then, no fallback or 32-bit compatibility
+implementation is permitted.
 
-- Update TRD, RUNTIME-SPEC, deployment and compatibility documentation, and
-  ADR-009 to state `PHP_INT_SIZE === 8`.
-- Add a deployment diagnostic before protected execution. Reserve its
-  identifier through the normal diagnostics process; this memo does not
-  assign a product diagnostic code.
-- Add PHP 8.0-8.5 tests proving the architecture check fails closed and the
-  diagnostic is actionable in the actual deployment SAPI.
-- Ask Release Engineering to identify affected hosting and deployment
-  environments before publishing the restriction.
+## Existing implementation and evidence
 
-Impact: any otherwise supported PHP 8.0-8.5 environment using a 32-bit PHP
-build would become unsupported for this product path. The current record does
-not identify how many deployments this affects; hosting inventory is needed.
+`Ed25519PublicKeyValidator::validate()` already rejects execution unless
+`PHP_INT_SIZE === 8`. The field and point arithmetic APIs must enforce the
+same condition before performing cryptographic operations. The isolated
+validator remains unintegrated into Runtime or trust rings.
 
-## Option B — preserve 32-bit PHP support
+Local historical PHP 8.0.30–8.5.13 and the verified GitHub Actions run
+`47515256657` provide 64-bit test evidence only. The remote run passed all six
+matrix jobs at source revision `ff40af1669523c43b76c561d1e2433e89a2bab36`;
+it does not test the documentation/workflow changes in this revision. No
+32-bit runtime is supported or required for testing. PHP-FPM, Apache request
+execution, and WordPress interoperability remain separate unverified SAPI
+gates.
 
-Retain the existing PHP 8.0-8.5 version range and make the validator run on
-32-bit builds.
-
-Source inspection has not found an arithmetic expression requiring signed
-64-bit values. The principal work is therefore a compatibility investigation,
-not an assumed limb redesign:
-
-- Audit every integer expression, bit shift, `intdiv`, array index, carry,
-  allocation bound, and PHP string/array conversion under 32-bit semantics.
-- Remove or revise the `PHP_INT_SIZE` rejection only after that audit and
-  independent review.
-- Execute the full field, point, validator, differential-oracle, fuzz/property,
-  and resource suite on an actual 32-bit PHP 8.0-8.5 environment for every
-  version the project claims to support.
-- Add those architectures to CI and publish the precise OS, CPU architecture,
-  PHP build, SAPI, and `PHP_INT_SIZE` results.
-
-The existing byte-bound calculations make 32-bit support plausible; they do
-not prove it. If a complete 32-bit matrix cannot be provisioned, this option
-remains unverified and must not be claimed.
-
-## Recommendation (not a decision)
-
-Option A is the lower immediate compatibility risk because it preserves the
-current code guard. It would explicitly narrow the hosting contract and
-requires maintainer approval after Release Engineering assesses customer
-impact. Option B may preserve broader hosting compatibility, but must wait
-for real 32-bit PHP execution and independent arithmetic review. Neither
-option is selected here.
+The arithmetic implementation uses byte-oriented values and bounded integer
+coefficients. That implementation detail does not imply a supported 32-bit
+environment. No field arithmetic or point arithmetic redesign is authorized
+by this decision.
 
 ## Decision record
 
-- Maintainer choice: **UNRESOLVED**
-- Approval date: **NOT RECORDED**
-- Release Engineering impact assessment: **NOT COMPLETED**
-- Validator guard changed: **NO**
-- Runtime/Trust Ring integration authorized: **NO**
+- Maintainer choice: **64-bit PHP only**
+- Decision date: **2026-12-05**
+- `PHP_INT_SIZE`: **MUST equal 8**
+- PHP 32-bit: **unsupported**
+- 32-bit compatibility implementation planned: **no**
+- Runtime/Trust Ring integration authorized: **no**
+- Encryption: **disabled**
 
-## Source identity and limitations
-
-The inspected Git commit is
-`9dc733cc3540bff7b51fe7468dcf078f2ab4fd19` (`main`). The worktree is dirty:
-the validator, fixtures, tests, workflows, and supporting evidence are not
-represented by that commit. The previous review manifest is
-`CUSTOM-ED25519-INDEPENDENT-REVIEW-SHA256SUMS`, with SHA-256
-`664cca930b864602cedff57535714377d47b91f6c2b76785ecbc08b52012ea3b`; it
-identifies selected source and test files, not a Git commit or a complete
-design-document snapshot. See the independent review package for the exact
-manifest scope and remote CI limitation.
+The 64-bit policy does not approve ADR-003 or ADR-004, close the independent
+security-review requirement, authorize Runtime preflight implementation, or
+authorize Phase 3.

@@ -3,6 +3,10 @@
 **Status:** Local CLI measurements complete; request-level performance is
 unverified. No optimization or cache was implemented.
 
+The approved product policy supports PHP 8.0–8.5 on 64-bit PHP only.
+`PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported. All
+measurements below used 64-bit PHP and do not imply 32-bit support.
+
 ## Benchmark method and scope
 
 `tests/custom-ed25519/performance-review-benchmark.php` uses the same fixed

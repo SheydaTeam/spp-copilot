@@ -13,6 +13,7 @@ final class Ed25519Point
 
     public function __construct(string $x, string $y, string $z, string $t)
     {
+        Ed25519Field::assertSupportedPlatform();
         $this->x = $x;
         $this->y = $y;
         $this->z = $z;
@@ -21,6 +22,7 @@ final class Ed25519Point
 
     public static function identity(): self
     {
+        Ed25519Field::assertSupportedPlatform();
         return new self(
             Ed25519Field::zero(),
             Ed25519Field::one(),
@@ -31,6 +33,7 @@ final class Ed25519Point
 
     public static function fromAffine(string $x, string $y): self
     {
+        Ed25519Field::assertSupportedPlatform();
         return new self(
             $x,
             $y,
@@ -61,6 +64,7 @@ final class Ed25519Point
 
     public function equals(self $other): bool
     {
+        Ed25519Field::assertSupportedPlatform();
         if (Ed25519Field::equals($this->z, Ed25519Field::zero())
             || Ed25519Field::equals($other->z, Ed25519Field::zero())) {
             return false;
@@ -75,13 +79,14 @@ final class Ed25519Point
 
     public function isIdentity(): bool
     {
+        Ed25519Field::assertSupportedPlatform();
         return Ed25519Field::equals($this->x, Ed25519Field::zero())
             && Ed25519Field::equals($this->y, $this->z);
     }
 
     public function add(self $other): self
     {
-        $field = Ed25519Field::class;
+        Ed25519Field::assertSupportedPlatform();
         $a = Ed25519Field::multiply(
             Ed25519Field::subtract($this->y, $this->x),
             Ed25519Field::subtract($other->y, $other->x),
@@ -113,11 +118,13 @@ final class Ed25519Point
 
     public function double(): self
     {
+        Ed25519Field::assertSupportedPlatform();
         return $this->add($this);
     }
 
     public function scalarMultiply(string $scalarBytes): self
     {
+        Ed25519Field::assertSupportedPlatform();
         if (strlen($scalarBytes) !== 32) {
             throw new \InvalidArgumentException('Scalar must be exactly 32 bytes');
         }

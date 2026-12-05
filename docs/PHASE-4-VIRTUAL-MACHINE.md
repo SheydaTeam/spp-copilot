@@ -23,6 +23,8 @@ If any prerequisite is missing, stop and report it.
 ## 2. Fixed constraints
 
 -   PHP 8.0--8.5.
+-   64-bit PHP only: `PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments
+    are unsupported.
 -   Runtime source parses on PHP 8.0.
 -   PHP Runtime/VM; native PHP Sodium is mandatory for cryptographic
     verification. No proprietary extension or binary loader.
@@ -33,6 +35,12 @@ If any prerequisite is missing, stop and report it.
 -   Native Sodium preflight must finish before package signature verification
     or instruction execution. Failure is closed and no alternate verifier is
     attempted.
+-   A future architecture preflight must check `PHP_INT_SIZE === 8` in the
+    actual execution SAPI before loading a protected package, validating the
+    trust ring or a custom Ed25519 public key, verifying a detached
+    signature, or executing protected bytecode. Failure must stop processing
+    with the proposed diagnostic `SPP-RT-PLATFORM-64BIT-REQUIRED`, subject to
+    registry approval. Do not implement this preflight in this task.
 
 ## 3. Runtime architecture
 

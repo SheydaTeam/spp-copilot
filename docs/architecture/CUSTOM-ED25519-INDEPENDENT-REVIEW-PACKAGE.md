@@ -11,6 +11,8 @@ The component accepts a raw public-key encoding and checks whether it is a
 canonical, non-identity point in the Ed25519 prime-order subgroup. It does not
 sign, decrypt, or verify signatures.
 
+The approved product policy supports PHP 8.0–8.5 on 64-bit PHP only:
+`PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported.
 Do not treat this implementation as authorized for Runtime, Package Loader,
 or Trust Ring use. Do not start Phase 3. Native Sodium remains the intended
 detached-verification backend and its separate strict-key evidence gate is
@@ -18,9 +20,10 @@ unresolved.
 
 ## Immutable source identity
 
-- Base Git revision / `HEAD`: `9dc733cc3540bff7b51fe7468dcf078f2ab4fd19`
-  (`main`, equal to `origin/main` at inspection).
-- The worktree is dirty; the base commit alone does **not** identify the
+- Base Git revision: `ff40af1669523c43b76c561d1e2433e89a2bab36`
+  (`main`, equal to `origin/main` at the pre-update evidence inspection).
+- The worktree is dirty for this audit-preparation update; the base commit
+  alone does **not** identify the
   reviewed implementation. The complete worktree source snapshot is
   identified by `CUSTOM-ED25519-AUDIT-SHA256SUMS`; it intentionally excludes
   unrelated files and this package document, which references that manifest.
@@ -61,7 +64,7 @@ unresolved.
   workflow, dependency manifests, design/security/investigation documents,
   reviewer checklist, ADRs, status/test strategy, and the prior manifest.
   Its SHA-256 is
-  `23509d410405f4e3cb5294414d7b9aa1e47a2c795cade3d2255e09e9db973c5c`.
+  `84baccb888883fc83e99b6906c125a52fddc7c07258d6affc42349a464b90663`.
   It excludes itself and this package document; verify every listed file with
   `sha256sum -c docs/architecture/CUSTOM-ED25519-AUDIT-SHA256SUMS`.
 - That prior manifest still verifies, but is not a Git commit or a complete
@@ -156,6 +159,13 @@ run was Linux x86_64, `PHP_INT_SIZE=8`, CLI. The exact PHP releases were:
 | 8.4.28 | 8 | Linux | x86_64 | CLI | PASS, 12 tests / 1,148 assertions | PASS, 190 field cases; 11 traces | NOT RUN |
 | 8.5.13 | 8 | Linux | x86_64 | CLI | PASS, 12 tests / 1,148 assertions | PASS, 190 field cases; 11 traces | NOT RUN |
 
+GitHub Actions run `47515256657` completed successfully for PHP 8.0,
+8.1, 8.2, 8.3, 8.4, and 8.5 at source revision
+`ff40af1669523c43b76c561d1e2433e89a2bab36`.
+URL: https://github.com/SheydaTeam/spp-copilot/actions/runs/47515256657
+All six jobs passed the custom PHPUnit suite and independent oracle and
+uploaded per-version evidence artifacts.
+
 For each version, the independent oracle classified all 32 deterministic keys
 as canonical, on-curve, non-identity prime-order points. It compared 326
 production scalar states for each of the failing fixture, two RFC vectors,
@@ -226,12 +236,11 @@ counted as Native Sodium.
 
 ## Architecture, limits, and outstanding gates
 
-- Project documents state PHP 8.0-8.5 but do not declare 32-bit or 64-bit
-  support. `Ed25519PublicKeyValidator::validate()` currently rejects any
-  `PHP_INT_SIZE !== 8`. Source bounds appear to fit signed 32-bit integers,
-  but no 32-bit runtime test was possible. Keep the guard unchanged until a
-  maintainer decides whether to approve a 64-bit requirement or validate
-  32-bit support.
+- The maintainer has approved 64-bit PHP only: `PHP_INT_SIZE MUST equal 8.`
+  PHP 32-bit environments are unsupported. The validator and field/point
+  arithmetic APIs reject unsupported architecture before cryptographic
+  calculations. Source bounds that fit signed 32-bit integers do not imply
+  32-bit support. No 32-bit runtime was tested or is required.
 - Input length is checked at 32 bytes before decoding; scalar length is fixed
   at 32 bytes. Multiplication is bounded by 32x32 byte loops, reduction by
   eight folds and four final subtractions, exponentiation by 64 nibbles, and
@@ -241,9 +250,10 @@ counted as Native Sodium.
 - `validate()` catches `Throwable` and fails closed. Wrong lengths and 1,000
   deterministic 32-byte values do not escape exceptions. The reviewer should
   assess whether this broad catch obscures internal faults.
-- Benchmarks are local CLI runs only. No FPM/Apache SAPI, 32-bit runtime,
-  GitHub Actions matrix, or independent cryptographic audit has been
-  completed.
+- Benchmarks are local CLI runs only. No FPM/Apache SAPI or independent
+  cryptographic audit has been completed. GitHub Actions run `47515256657`
+  passed its six-version 64-bit matrix at the recorded source revision; it
+  does not verify later worktree changes.
 - The current host lists Apache `php_module`, but no HTTP request was used to
   exercise it. No PHP-FPM binary or WP-CLI was available. A temporary
   `cli-server` smoke probe could not connect over loopback and was removed;

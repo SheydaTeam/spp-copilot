@@ -2,6 +2,10 @@
 
 **Status:** Correctness regressions repaired; compatibility and independent security review remain open
 
+The product supports PHP 8.0–8.5 on 64-bit PHP only.
+`PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported. This is
+an approved product compatibility policy, not an implementation limitation.
+
 ## Scope
 
 This component is intended to validate public Ed25519 keys before trust-ring
@@ -47,12 +51,14 @@ The custom suite and independent field/scalar oracle have passed locally on
 PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13 CLI. A fresh PHP 8.5
 run passed 12 tests / 1,148 assertions, 190 field comparisons, all 32 fixture
 classifications, and 326 scalar states for each of the 11 selected point
-traces. This remains non-CI evidence: GitHub `main` does not contain the
-dedicated workflow, and dispatch returned HTTP 404. The
-current code also rejects 32-bit PHP through an explicit `PHP_INT_SIZE`
-guard, although project requirements do not declare an architecture policy
-and byte-operation bounds fit signed 32-bit integers. No 32-bit runtime was
-available. That architecture question remains a maintainer decision.
+traces. GitHub Actions run `47515256657` passed all six PHP 8.0–8.5 jobs at
+source revision `ff40af1669523c43b76c561d1e2433e89a2bab36`; it does not
+validate changes made after that revision. The validator rejects unsupported
+architecture through its explicit `PHP_INT_SIZE` guard; the field and point
+arithmetic APIs enforce the same guard before cryptographic operations. No
+32-bit runtime was tested because 32-bit PHP is unsupported. Arithmetic
+bounds that fit signed 32-bit integers do not alter the approved product
+policy.
 
 The current status is
 `CUSTOM_VALIDATOR_CORRECTNESS_CONFIRMED_PENDING_COMPATIBILITY`. This is not
@@ -70,14 +76,16 @@ correct scalar multiplication.
 
 ## Required before release
 
-1. Execute the dedicated GitHub Actions PHP 8.0-8.5 workflow and retain its
-   per-version artifacts after it is committed and pushed to an authorized
-   branch. Local CLI matrix results are recorded, but no workflow run URL
-   exists.
+1. Re-run the updated dedicated GitHub Actions PHP 8.0–8.5 workflow after
+   these changes are committed and pushed to an authorized branch; retain its
+   per-version artifacts. Run `47515256657` is historical evidence for its
+   recorded revision only.
 2. Expand arithmetic/property and fuzz coverage beyond the recorded 190 field
    cases and selected scalar/group vectors.
-3. Obtain a maintainer decision on 32-bit support or an approved 64-bit
-   architecture requirement; do not change the existing guard before then.
+3. Retain the approved 64-bit-only architecture requirement and verify its
+   enforcement in every supported 64-bit environment; do not add 32-bit
+   support without a new maintainer-approved architecture decision and full
+   independent arithmetic, security, and compatibility review.
 4. Review the byte arithmetic, reduction bounds, decoder, and group formulas
    in fresh independent security review.
 5. Complete an independent cryptographic audit before any production use.
@@ -88,8 +96,8 @@ The reproducible test and benchmark matrix, exact source digest, and reviewer
 checklist are in `CUSTOM-ED25519-INDEPENDENT-REVIEW-PACKAGE.md` and
 `CUSTOM-ED25519-INDEPENDENT-REVIEW-CHECKLIST.md`.
 
-The 32-bit architecture comparison, cold/repeated performance analysis, and
-SAPI evidence plan are recorded in
+The approved 64-bit architecture policy, cold/repeated performance analysis,
+and SAPI evidence plan are recorded in
 `CUSTOM-ED25519-ARCHITECTURE-DECISIONS.md`,
 `CUSTOM-ED25519-PERFORMANCE-REVIEW.md`, and
 `CUSTOM-ED25519-SAPI-VERIFICATION-PLAN.md`.

@@ -39,6 +39,11 @@ The required versions are:
 - PHP 8.4
 - PHP 8.5
 
+All six versions are supported on 64-bit PHP only.
+`PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported. Each
+compatibility job must assert this condition and fail as an unsupported test
+environment if it is not met; do not skip cryptographic tests.
+
 The expected coverage is:
 
 | Component | Required versions |
@@ -185,6 +190,8 @@ Confirm that the product Runtime bundle:
 - contains all required customer-side dependencies;
 - does not require Composer on the customer's server;
 - requires Native PHP Sodium in the actual SAPI used by the protected product;
+- requires `PHP_INT_SIZE === 8` in the actual SAPI used by the protected
+  product; PHP 32-bit environments are unsupported;
 - does not require shell access;
 - does not require custom native extensions; the standard PHP Sodium
   extension is mandatory;

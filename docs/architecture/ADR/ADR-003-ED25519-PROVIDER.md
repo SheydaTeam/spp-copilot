@@ -13,7 +13,9 @@ SPB package signatures must be verified before protected bytecode can execute.
 The customer Runtime targets PHP 8.0-8.5, ships with the protected product,
 does not require Composer or a proprietary extension, and runs in the
 customer's actual PHP SAPI. The maintainer selected the PHP `sodium` extension
-as the sole permitted verification backend.
+as the sole permitted verification backend. Supported PHP environments are
+64-bit only: `PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are
+unsupported.
 
 The VM and Runtime remain implemented in PHP, but the native PHP Sodium
 extension is a mandatory customer-environment dependency. This does not change
@@ -57,7 +59,11 @@ ADR-002 and ADR-004.
 Before any package signature verification or bytecode execution, Runtime
 initialization must complete a mandatory Native Sodium preflight. It must
 fail closed unless all of the following hold in the PHP process executing the
-protected product:
+protected product. A separate architecture preflight must first verify
+`PHP_INT_SIZE === 8` before protected package loading, trust-ring validation,
+custom public-key validation, signature verification, or bytecode execution.
+This architecture requirement applies to the custom component wherever it
+executes and to every future customer Runtime that includes it.
 
 1. `extension_loaded('sodium')` returns `true`. This distinguishes the native
    PHP extension from a userland compatibility layer.
@@ -86,6 +92,11 @@ protected product. A successful CLI check does not establish that PHP-FPM,
 Apache module PHP, or another web SAPI has Sodium enabled. The preflight must
 complete before package verification and before any package bytecode can be
 executed.
+
+Deployment evidence must check the actual web SAPI's PHP version,
+`PHP_INT_SIZE`, Native Sodium extension status, and required native function
+availability and origins. A CLI result does not prove the configured
+PHP-FPM/Apache SAPI is compatible.
 
 ### Failure and diagnostics
 
@@ -367,7 +378,8 @@ component. Native PHP Sodium is the sole detached-signature backend. The
 custom implementation remains isolated and unintegrated. A reproducible
 `[L]P` failure was traced to fixed-width field subtraction underflow and
 corrected; local PHP 8.0-8.5 CLI regression/oracle tests now pass. The
-dedicated GitHub Actions workflow, architecture decision, and independent
-cryptographic review remain open. This does not change this ADR's Proposed
-status, establish the Native Sodium strict-key contract, or authorize Runtime
-trust-ring integration.
+GitHub Actions workflow run `47515256657` passed its six-version 64-bit
+matrix at the recorded source revision; the updated workflow and independent
+cryptographic review remain open. The architecture policy is explicitly
+approved, but this does not change this ADR's Proposed status, establish the
+Native Sodium strict-key contract, or authorize Runtime trust-ring integration.

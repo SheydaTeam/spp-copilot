@@ -57,6 +57,12 @@ Status: **BLOCKED — ADR-003 evidence, ADR-004/014 approval, and implementation
 - Added Phase 2 opcode, operand, stack-effect, and verifier documentation.
 - Local compiler suite passes on PHP 8.5.13 and PHP 8.3: 50 tests, 103
   assertions on each version.
+- GitHub Actions Custom Ed25519 run `47515256657` passed all PHP 8.0,
+  8.1, 8.2, 8.3, 8.4, and 8.5 matrix jobs at source revision
+  `ff40af1669523c43b76c561d1e2433e89a2bab36`. Every job passed the custom
+  PHPUnit suite, independent affine oracle, and benchmark steps and uploaded
+  per-version evidence. This closes the PHP compatibility execution gate for
+  the arithmetic-only validator.
 - PHP syntax lint passed for all compiler source and test files.
 - GitHub Actions run `47349832593` passed the compiler matrix on PHP 8.0,
   8.1, 8.2, 8.3, 8.4, and 8.5 for commit `9d9b4b9`.
@@ -149,29 +155,39 @@ Status: **BLOCKED — ADR-003 evidence, ADR-004/014 approval, and implementation
   peak PHP memory remained 2,097,152 bytes. This is a material risk, not a
   WordPress request measurement. See
   `docs/architecture/CUSTOM-ED25519-PERFORMANCE-REVIEW.md`.
-- Project requirements specify PHP 8.0-8.5 but do not state a supported
-  integer architecture. The validator retains its explicit
-  `PHP_INT_SIZE === 8` rejection. Source bounds are within signed 32-bit
-  integers, but no 32-bit runtime was tested; whether to support 32-bit or
-  approve a 64-bit restriction remains a maintainer decision. No independent
-  cryptographic audit has occurred. Status:
-  `CUSTOM_VALIDATOR_CORRECTNESS_CONFIRMED_PENDING_COMPATIBILITY`. The
+- The maintainer approved 64-bit PHP only on 2026-12-05:
+  `PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported.
+  The validator retains its explicit rejection, and field/point arithmetic
+  rejects unsupported architecture before cryptographic calculations.
+  Source bounds within signed 32-bit integers do not imply 32-bit support.
+  No independent cryptographic audit has occurred. Status:
+  `CUSTOM_VALIDATOR_IMPLEMENTED_TESTS_PASS`. This means the required local
+  arithmetic suite and PHP 8.0-8.5 remote compatibility matrix passed; it does
+  not mean independently audited or production-approved. PHP-FPM, Apache
+  request execution, and WordPress interoperability remain unverified. The
   component is not integrated into Runtime or trust rings. See
   `docs/architecture/CUSTOM-ED25519-INDEPENDENT-REVIEW-PACKAGE.md` and
   `docs/architecture/CUSTOM-ED25519-SCALAR-MULTIPLICATION-INVESTIGATION.md`.
-- Added architecture-decision and SAPI verification plans. PHP integer-width
-  support remains unresolved: retain the 64-bit guard until the maintainer
-  chooses explicitly; neither a 64-bit-only product requirement nor 32-bit
-  support is approved. The local host lists Apache `php_module`, but no
-  request-level Apache, PHP-FPM, or WordPress test was executed. No PHP-FPM
-  executable or WP-CLI was available. Native Sodium identity was verified in
-  PHP 8.5 CLI only.
+- Added architecture-decision and SAPI verification plans. The maintainer
+  approved the 64-bit-only product requirement on 2026-12-05; no 32-bit
+  compatibility implementation is planned. The local host lists Apache
+  `php_module`, but no request-level Apache, PHP-FPM, or WordPress test was
+  executed. No PHP-FPM executable or WP-CLI was available. Native Sodium
+  identity was verified in PHP 8.5 CLI only.
 - Current PHP 8.5.13 CLI rerun passed the custom suite (12 tests / 1,148
   assertions), 190 independent field cases and affine/scalar comparisons,
   Native Sodium (13 / 282, one skip), compiler (50 / 103), and Phase 3
   specification (3 / 18). The historical six-version local custom matrix is
   unchanged. The loopback PHP built-in-server probe could not connect and is
   not reported as SAPI evidence.
+- This revision's local verification passed on PHP 8.3.37 and 8.5.13, both
+  Linux x86_64 CLI with `PHP_INT_SIZE=8`: custom validator 12 tests / 1,148
+  assertions; independent oracle 190 field comparisons, 32 deterministic
+  classifications, and 326 scalar states for each of 11 selected traces;
+  Native Sodium 13 tests / 282 assertions with one existing skip; compiler
+  50 tests / 103 assertions; Phase 3 specification 3 tests / 18 assertions.
+  PHP 8.0, 8.1, 8.2, and 8.4 are not installed locally. The architecture and
+  workflow changes have not run in remote CI. No web-SAPI tests were run.
 - The inspected base commit is `9dc733cc3540bff7b51fe7468dcf078f2ab4fd19`
   on `main`; the worktree remains dirty. The previous review manifest matches
   its recorded SHA-256 but does not cover design documents or constitute an
@@ -189,10 +205,10 @@ Status: **BLOCKED — ADR-003 evidence, ADR-004/014 approval, and implementation
   website/installer SAPIs. Local PHP 8.0-8.5 CLI results do not close these
   execution gates. The custom workflow must first be committed and pushed to
   an authorized branch; it is absent from GitHub `main`.
-- Resolve the custom validator's 32-bit/64-bit architecture policy, obtain
-  independent cryptographic review, and do not integrate it into Runtime or
-  trust rings. Review the decision and performance reports before asking for
-  architecture approval.
+- Obtain independent cryptographic review and do not integrate the custom
+  validator into Runtime or trust rings. The 64-bit policy is approved; a
+  future Runtime preflight and customer-facing diagnostic remain future
+  implementation work and are not authorized here.
 - Resolve whether the native conversion API independently satisfies every
   ADR-004 validation condition, including mixed-order/subgroup behavior, then
   close the strict public-key matrix, Runtime-path evidence, and performance
@@ -221,6 +237,8 @@ Status: **BLOCKED — ADR-003 evidence, ADR-004/014 approval, and implementation
 Fixed constraints stated in the phase prompts and mandatory specifications include:
 
 - PHP customer support 8.0-8.5.
+- PHP 64-bit only: `PHP_INT_SIZE MUST equal 8.` PHP 32-bit environments are
+  unsupported; no 32-bit compatibility implementation is planned.
 - PHP Runtime and VM.
 - No proprietary extension or binary loader.
 - No Composer or shell requirement on customer hosting.

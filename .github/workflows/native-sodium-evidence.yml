@@ -20,13 +20,23 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: sodium
           coverage: none
+      - name: Require 64-bit PHP
+        run: |
+          php -r '
+          if (PHP_INT_SIZE !== 8) {
+              fwrite(STDERR, "Unsupported test environment: PHP_INT_SIZE must equal 8; got " . PHP_INT_SIZE . PHP_EOL);
+              exit(1);
+          }
+          printf("PHP %s; PHP_INT_SIZE=%d; SAPI=%s; OS=%s; architecture=%s\n",
+              PHP_VERSION, PHP_INT_SIZE, PHP_SAPI, php_uname("s"), php_uname("m"));
+          '
       - name: Install development dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
       - name: Run native Sodium evidence tests
         run: vendor/bin/phpunit --configuration tests/native-sodium/phpunit.xml
       - name: Record exact Native Sodium environment
         run: |
-          php -r 'echo json_encode(["php"=>PHP_VERSION,"sapi"=>PHP_SAPI,"libsodium"=>SODIUM_LIBRARY_VERSION,"sodium_loaded"=>extension_loaded("sodium")], JSON_PRETTY_PRINT), PHP_EOL;' \
+          php -r 'echo json_encode(["php"=>PHP_VERSION,"php_int_size"=>PHP_INT_SIZE,"os"=>php_uname("s"),"architecture"=>php_uname("m"),"sapi"=>PHP_SAPI,"libsodium"=>SODIUM_LIBRARY_VERSION,"sodium_loaded"=>extension_loaded("sodium")], JSON_PRETTY_PRINT), PHP_EOL;' \
             > native-sodium-environment.json
       - name: Upload environment evidence
         uses: actions/upload-artifact@v4

@@ -265,13 +265,13 @@ loaded under `php -n`; Native Sodium itself remains explicitly required by
 its separate workflow. Neither Native Sodium nor custom-validator evidence
 is a formal cryptographic audit.
 
-All six local PHP builds were 64-bit Linux x86_64 CLI. The project specifies
-PHP 8.0-8.5 but does not state a supported CPU/PHP integer architecture. The
-validator still has an explicit `PHP_INT_SIZE === 8` guard. The byte
-coefficient maximum is 2,080,800 and the carry remains below 8,200, which
-fits signed 32-bit integers, but no 32-bit PHP runtime was available. Whether
-to support 32-bit PHP or approve a 64-bit restriction is a maintainer
-decision; the guard was not changed.
+All six local PHP builds were 64-bit Linux x86_64 CLI. The maintainer
+subsequently approved the product policy: PHP 8.0–8.5 on 64-bit PHP only;
+`PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported. The
+validator has an explicit guard, and field/point operations enforce the same
+condition before cryptographic calculations. The byte coefficient maximum
+is 2,080,800 and the carry remains below 8,200, but these bounds do not imply
+32-bit support. The guard is a product requirement.
 
 The complete compatibility, benchmark, reproducibility, and security-review
 handoff is in `CUSTOM-ED25519-INDEPENDENT-REVIEW-PACKAGE.md`.
@@ -280,9 +280,10 @@ handoff is in `CUSTOM-ED25519-INDEPENDENT-REVIEW-PACKAGE.md`.
 
 - The 190 independent field cases and selected group/scalar properties are
   strong regression evidence, not exhaustive proof over all field elements.
-- The dedicated GitHub Actions matrix and supported deployment SAPIs remain
-  unexecuted.
-- The project's 32-bit/64-bit architecture policy remains undecided.
+- GitHub Actions run `47515256657` passed its six-version 64-bit matrix at
+  the recorded source revision; the updated workflow changes have not run
+  remotely. Supported deployment SAPIs remain unverified.
+- No 32-bit runtime was tested because PHP 32-bit is unsupported.
 - No independent cryptographic security audit has occurred.
 - Native Sodium strict-key validation evidence remains a separate unresolved
   question. This component remains isolated and is not integrated into

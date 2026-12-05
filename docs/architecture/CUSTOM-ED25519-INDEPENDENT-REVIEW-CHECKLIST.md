@@ -36,8 +36,9 @@ cryptographic design or mark the independent-audit gate complete.
 - [ ] Re-derive bounds for schoolbook coefficients, carry propagation,
   reduction folds, correction subtractions, array lengths, shifts, and
   integer conversions.
-- [ ] Check whether all operations fit signed 32-bit PHP integers; distinguish
-  that mathematical bound from the current `PHP_INT_SIZE === 8` guard.
+- [ ] Verify `PHP_INT_SIZE === 8` guards run before field and point
+  cryptographic operations. Mathematical bounds that fit 32-bit integers do
+  not override the approved 64-bit-only product policy.
 - [ ] Exercise byte-boundary, p/p+1, maximum-value, carry, reduction,
   serialization, and deserialization edge cases against an independent
   arbitrary-precision oracle.
@@ -84,8 +85,10 @@ cryptographic design or mark the independent-audit gate complete.
 - [ ] Inspect PHP integer promotions, `ord`/`chr`, `intdiv`, bit shifts,
   strings, arrays, `hex2bin`, `hash_equals`, and exception behavior on every
   supported runtime.
-- [ ] Decide explicitly whether 32-bit PHP is supported; do not infer a
-  project requirement from the implementation guard.
+- [ ] Confirm the maintainer-approved policy: `PHP_INT_SIZE MUST equal 8.`
+  32-bit PHP environments are unsupported. Any future 32-bit proposal requires
+  a new approved architecture decision, independent arithmetic design, and
+  complete security and compatibility review.
 - [ ] Confirm no attacker-controlled input can increase scalar iteration
   count, exponent size, array allocation, or loop bounds beyond the fixed
   limits.

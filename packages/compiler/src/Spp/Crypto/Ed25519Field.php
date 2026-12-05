@@ -12,29 +12,34 @@ final class Ed25519Field
 
     public static function p(): string
     {
+        self::assertSupportedPlatform();
         $value = hex2bin(self::P_HEX);
         return $value === false ? str_repeat("\0", 32) : $value;
     }
 
     public static function d(): string
     {
+        self::assertSupportedPlatform();
         $value = hex2bin(self::D_HEX);
         return $value === false ? str_repeat("\0", 32) : $value;
     }
 
     public static function sqrtMinusOne(): string
     {
+        self::assertSupportedPlatform();
         $value = hex2bin(self::SQRT_MINUS_ONE_HEX);
         return $value === false ? str_repeat("\0", 32) : $value;
     }
 
     public static function zero(): string
     {
+        self::assertSupportedPlatform();
         return str_repeat("\0", 32);
     }
 
     public static function one(): string
     {
+        self::assertSupportedPlatform();
         $value = self::zero();
         $value[0] = "\1";
         return $value;
@@ -42,13 +47,22 @@ final class Ed25519Field
 
     public static function two(): string
     {
+        self::assertSupportedPlatform();
         $value = self::zero();
         $value[0] = "\2";
         return $value;
     }
 
+    public static function assertSupportedPlatform(): void
+    {
+        if (PHP_INT_SIZE !== 8) {
+            throw new \RuntimeException('Ed25519 operations require 64-bit PHP');
+        }
+    }
+
     public static function fromBytes(string $bytes, int $byteCount = 32): string
     {
+        self::assertSupportedPlatform();
         $bytes = substr($bytes, 0, min(strlen($bytes), $byteCount));
         $value = str_pad($bytes, 32, "\0");
         $value[31] = chr(ord($value[31]) & 0x7f);
@@ -57,6 +71,7 @@ final class Ed25519Field
 
     public static function isCanonical(string $value): bool
     {
+        self::assertSupportedPlatform();
         if (strlen($value) !== 32) {
             return false;
         }
@@ -65,6 +80,7 @@ final class Ed25519Field
 
     public static function equals(string $left, string $right): bool
     {
+        self::assertSupportedPlatform();
         return strlen($left) === 32
             && strlen($right) === 32
             && hash_equals(
@@ -75,6 +91,7 @@ final class Ed25519Field
 
     public static function compare(string $left, string $right): int
     {
+        self::assertSupportedPlatform();
         for ($index = 31; $index >= 0; $index--) {
             $leftByte = ord($left[$index]);
             $rightByte = ord($right[$index]);
@@ -90,6 +107,7 @@ final class Ed25519Field
 
     public static function negate(string $value): string
     {
+        self::assertSupportedPlatform();
         $value = self::normalizeCanonical($value);
         if (self::equals($value, self::zero())) {
             return self::zero();
@@ -99,6 +117,7 @@ final class Ed25519Field
 
     public static function add(string $left, string $right): string
     {
+        self::assertSupportedPlatform();
         $left = self::normalizeCanonical($left);
         $right = self::normalizeCanonical($right);
         $result = str_repeat("\0", 32);
@@ -116,6 +135,7 @@ final class Ed25519Field
 
     public static function subtract(string $left, string $right): string
     {
+        self::assertSupportedPlatform();
         $left = self::normalizeCanonical($left);
         $right = self::normalizeCanonical($right);
         if (self::compare($left, $right) >= 0) {
@@ -127,6 +147,7 @@ final class Ed25519Field
 
     public static function multiply(string $left, string $right): string
     {
+        self::assertSupportedPlatform();
         $left = self::normalizeCanonical($left);
         $right = self::normalizeCanonical($right);
         $raw = self::multiplyRaw(
@@ -139,11 +160,13 @@ final class Ed25519Field
 
     public static function square(string $value): string
     {
+        self::assertSupportedPlatform();
         return self::multiply($value, $value);
     }
 
     public static function invert(string $value): string
     {
+        self::assertSupportedPlatform();
         $value = self::normalizeCanonical($value);
         if (self::equals($value, self::zero())) {
             throw new \InvalidArgumentException('Cannot invert zero');
@@ -153,6 +176,7 @@ final class Ed25519Field
 
     public static function pow(string $base, string $hexExponent): string
     {
+        self::assertSupportedPlatform();
         $base = self::normalizeCanonical($base);
         $result = self::one();
         $hex = str_pad(strtolower($hexExponent), 64, '0', STR_PAD_LEFT);
@@ -170,6 +194,7 @@ final class Ed25519Field
 
     public static function toBytes(string $value): string
     {
+        self::assertSupportedPlatform();
         if (strlen($value) !== 32) {
             return str_repeat("\0", 32);
         }
@@ -178,6 +203,7 @@ final class Ed25519Field
 
     public static function parseScalarByteBit(string $scalar, int $bit): int
     {
+        self::assertSupportedPlatform();
         if (strlen($scalar) !== 32 || $bit < 0 || $bit >= 256) {
             throw new \InvalidArgumentException('Invalid scalar');
         }

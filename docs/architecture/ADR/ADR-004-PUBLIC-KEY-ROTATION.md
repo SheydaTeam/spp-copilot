@@ -14,6 +14,12 @@ Runtime. Private signing keys must remain outside Runtime distributions,
 packages, and trust rings. Customers may be offline, so the Runtime cannot
 depend on online key discovery or revocation.
 
+The supported PHP range is 8.0–8.5 on 64-bit PHP only.
+`PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported. This
+applies to the custom cryptographic component wherever it executes and to
+every future customer Runtime that includes it. It does not change this ADR's
+key-ID, trust-ring, validation, or rotation requirements.
+
 ADR-002 defines a 16-byte key ID in the final `SIGN` envelope. This ADR
 defines how that ID maps to an embedded key record and how product releases
 introduce, overlap, retire, or urgently remove keys.
@@ -58,6 +64,11 @@ ID is never reassigned to a different public key.
 
 Before accepting a ring record, the Runtime validates the raw public key
 without normalizing or repairing it:
+
+The future Runtime must first verify `PHP_INT_SIZE === 8` in the actual
+execution SAPI before loading the protected artifact, validating the trust
+ring or this key, verifying a detached signature, or executing protected
+bytecode. A CLI-only architecture check is insufficient.
 
 - The key is exactly 32 bytes.
 - Its compressed Edwards-point encoding is canonical: the encoded `y`
@@ -484,8 +495,8 @@ or Runtime conformance test gates below.
 The custom public-key validator source is isolated and not integrated. Its
 deterministic-key `[L]P` failure was traced to fixed-width field subtraction
 underflow and corrected; local PHP 8.0-8.5 CLI suites and independent
-affine-oracle comparisons pass. The dedicated GitHub Actions workflow,
-architecture decision, and independent cryptographic review remain open. It
+affine-oracle comparisons pass. The 64-bit architecture policy is approved;
+the updated workflow and independent cryptographic review remain open. It
 must not be used as a trust-ring gate until those gates and separate
 implementation authorization are complete. This implementation status does
 not alter the strict ADR-004 contract or authorize Phase 3.

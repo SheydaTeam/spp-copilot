@@ -24,6 +24,11 @@ Define stable machine-readable diagnostics with code, severity, source unit,
 span, message, and optional hints. Emit source maps in build metadata, not as
 an executable requirement.
 
+The future Runtime architecture preflight requires a stable diagnostic when
+`PHP_INT_SIZE !== 8`. No suitable code is currently registered; propose
+`SPP-RT-PLATFORM-64BIT-REQUIRED` for registry review. This code is proposed,
+not an existing registry entry, and its Runtime preflight is not implemented.
+
 ## Consequences
 
 Web and CLI consumers require a shared schema, while Runtime diagnostics remain

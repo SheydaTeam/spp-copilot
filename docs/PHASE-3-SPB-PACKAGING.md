@@ -30,6 +30,12 @@ rotation remains unresolved, stop and request an approved ADR.
 -   Runtime signature verification uses native PHP Sodium only. The extension
     must be loaded in the actual customer SAPI; no PHP-level or alternate
     verification backend is permitted.
+-   Supported customer PHP versions are 8.0–8.5 on 64-bit PHP only.
+    `PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported.
+-   The future Runtime must check `PHP_INT_SIZE === 8` in the actual execution
+    SAPI before loading an SPB package, validating a trust ring or custom
+    Ed25519 public key, verifying a detached signature, or executing protected
+    bytecode. This documentation does not authorize implementation now.
 -   No license data or license workflow in SPB.
 -   Signature is package integrity/authenticity, not authorization or
     licensing.
@@ -101,7 +107,7 @@ signature tests; - wrong key ID tests; - key rotation tests; - tampering
 tests for every signed field; - deterministic package build tests; -
 fuzz tests for reader and validator.
 
-Test on PHP 8.0--8.5 for runtime-side package reading, Native Sodium
+Test on 64-bit PHP 8.0--8.5 for runtime-side package reading, Native Sodium
 preflight and verification, and ADR-004 strict public-key validation.
 
 ## 8. Documentation
@@ -116,8 +122,9 @@ Phase 3 is complete only when: 1. package format matches approved binary
 specification; 2. package builder and reader interoperate; 3. signature
 verification is mandatory and succeeds for valid packages; 4. any
 signed-content tampering is rejected; 5. malformed and hostile packages
-are safely rejected; 6. private signing keys never ship; 7. PHP 8.0--8.5
-tests pass; 8. encryption is either explicitly disabled or implemented
+are safely rejected; 6. private signing keys never ship; 7. 64-bit PHP
+8.0--8.5 tests pass (`PHP_INT_SIZE === 8`); 8. encryption is either
+explicitly disabled or implemented
 only under approved ADR; 9. no license mechanism is present.
 
 Stop after Phase 3. Do not start VM execution until package validation

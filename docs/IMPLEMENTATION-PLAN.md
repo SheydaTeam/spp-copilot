@@ -22,6 +22,8 @@ on PHP 8.0--8.5.
 ## 2. Fixed decisions
 
 -   Project name: Sheyda PHP Protector (SPP).
+-   Supported customer PHP versions are 8.0--8.5 on 64-bit PHP only;
+    `PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported.
 -   Runtime and VM are written in PHP; the native PHP Sodium extension is
     mandatory for protected execution.
 -   Customer PHP support: 8.0, 8.1, 8.2, 8.3, 8.4, 8.5.
@@ -208,6 +210,11 @@ keep payload encryption out of MVP.
 -   Implement resource limits.
 -   Add source-map-aware diagnostics.
 -   Run tests on PHP 8.0 through 8.5.
+-   The future Runtime preflight must check `PHP_INT_SIZE === 8` before
+    loading protected packages, validating trust rings or custom Ed25519
+    keys, verifying detached signatures, or executing protected bytecode.
+    Do not implement that preflight before the separately authorized Runtime
+    work.
 
 ### Exit criteria
 

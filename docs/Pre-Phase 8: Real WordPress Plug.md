@@ -43,6 +43,9 @@ Use these approved decisions:
 - One Runtime distribution is included per product.
 - Runtime is Pure PHP.
 - Runtime must support PHP 8.0–8.5.
+- Runtime supports 64-bit PHP only: `PHP_INT_SIZE MUST equal 8.`
+  32-bit PHP environments are unsupported. Verify the actual web SAPI,
+  not only the CLI PHP binary.
 - No custom native extension or binary loader.
 - No Composer requirement on the customer installation.
 - No `eval()`.

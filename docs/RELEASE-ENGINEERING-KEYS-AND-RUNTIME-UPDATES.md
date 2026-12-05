@@ -23,6 +23,15 @@ removed only in Runtime versions they have not installed; rollback can restore
 an older trust ring. There is no online revocation or cryptographic
 anti-rollback guarantee. Encryption remains disabled.
 
+Protected artifacts support PHP 8.0–8.5 on 64-bit PHP only.
+`PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported. This
+policy applies to the actual PHP SAPI executing the protected product, not
+only to the build host or CLI. The future Runtime must check architecture
+before loading an SPB package, validating the trust ring or a custom
+Ed25519 public key, verifying a detached signature, or executing bytecode.
+The proposed failure diagnostic is
+`SPP-RT-PLATFORM-64BIT-REQUIRED`; it has not been registered or implemented.
+
 Every Ed25519 detached-signature verification performed by the Runtime, an
 initial installer, or a standalone Runtime-update verification utility must
 use PHP's native `sodium_crypto_sign_verify_detached($signature, $message,
@@ -127,11 +136,23 @@ unauthenticated channel is not sufficient. Any PHP-based installer or
 standalone verifier used for initial installation must require Native Sodium
 in the PHP SAPI that performs verification, run the ADR-003 preflight, and
 use the direct native PHP verification API. A successful CLI check does not
-prove that a web or installer SAPI has the extension enabled. The
+prove that a web or installer SAPI has the extension enabled or is 64-bit.
+Deployment verification must check the actual web/installer SAPI's PHP
+version, `PHP_INT_SIZE`, Native Sodium extension status, and required native
+availability and origins of `sodium_crypto_sign_verify_detached` and
+`sodium_crypto_sign_ed25519_pk_to_curve25519`. Ask the hosting provider to
+verify the PHP-FPM pool or Apache module that serves the site; a separate CLI
+binary does not establish the website's configuration. Do not publish `phpinfo()`
+output; use a restricted temporary diagnostic or provider-side check and
+remove it afterward. The
 installation instructions must provide a check in the actual verifier
 environment and must stop with an actionable error if the extension is
 unavailable; they must not invoke a WordPress compatibility layer or another
 cryptographic implementation.
+
+Customers must ask providers to confirm support for 64-bit PHP 8.0–8.5 and
+Native Sodium in the relevant web SAPI. Do not claim that every shared-hosting
+provider supports all required versions or configurations.
 
 ### Online and offline updates
 

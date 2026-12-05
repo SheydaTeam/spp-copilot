@@ -252,7 +252,11 @@ The customer Runtime's Native Sodium preflight and direct native verification
 path must be tested separately from build-time signing. Composer may be used
 for build tooling, but no Sodium Compat package or Ed25519 implementation may
 be copied into the Runtime artifact. Runtime compatibility checks must verify
-Native Sodium in the actual target PHP SAPI.
+Native Sodium and 64-bit PHP in the actual target PHP SAPI.
+`PHP_INT_SIZE MUST equal 8.` PHP 32-bit environments are unsupported.
+Record the web SAPI PHP version, integer size, OS, architecture, Sodium
+extension state, and required native function availability/origin. CLI
+success does not establish that PHP-FPM or Apache is configured compatibly.
 
 ## 10. Testing requirements
 
