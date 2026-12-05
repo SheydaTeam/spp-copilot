@@ -226,11 +226,13 @@ non-canonical vectors.
 
 The custom suite and independent field/scalar oracle passed locally on
 PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13 CLI, all Linux
-x86_64 with `PHP_INT_SIZE=8`. GitHub Actions run `47515256657` passed all six
-matrix jobs at source revision `ff40af1669523c43b76c561d1e2433e89a2bab36`;
-it does not verify subsequent worktree changes. No 32-bit runtime was tested
-because PHP 32-bit is unsupported. These results are executable correctness
-checks, not a formal proof or independent cryptographic audit.
+x86_64 with `PHP_INT_SIZE=8`. The current GitHub Actions run `47519589856`
+passed all six matrix jobs at source commit
+`66bf7e710bde4b38343425170e6c4425cd767e73`; each job recorded Linux x86_64
+CLI and `PHP_INT_SIZE=8`. No 32-bit runtime was tested because PHP 32-bit is
+unsupported. These results are executable correctness checks, not a formal
+proof or independent cryptographic audit. Web-SAPI execution remains
+unverified.
 The component remains isolated and is not approved for Runtime or trust-ring
 integration. See
 `CUSTOM-ED25519-INDEPENDENT-REVIEW-PACKAGE.md` for exact matrix, benchmark,

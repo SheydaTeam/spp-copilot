@@ -1,9 +1,20 @@
 # Custom Ed25519 Scalar-Multiplication Investigation
 
-**Status:** Root cause repaired; PHP compatibility matrix and independent
-security review remain pending  
+**Status:** Root cause repaired; PHP 8.0–8.5 compatibility matrix passes;
+independent security review remains open
 **Scope:** Isolated custom public-key validator only. No Runtime, Package
 Loader, trust-ring, signature-verification, or Phase 3 integration was made.
+
+## Current evidence update — 2026-12-05
+
+The prior statements below that the workflow was absent from GitHub and had
+not run describe the earlier worktree state. Current Actions run
+`47519589856` passed all six PHP 8.0–8.5 jobs at commit
+`66bf7e710bde4b38343425170e6c4425cd767e73`, with Linux x86_64 CLI and
+`PHP_INT_SIZE=8` recorded in each artifact. The current immutable review
+snapshot and exact evidence references are in
+`CUSTOM-ED25519-FINAL-INDEPENDENT-REVIEW-PACKAGE.md`. No independent
+cryptographic review has started.
 
 ## Reproduction and original fixture
 
@@ -273,8 +284,9 @@ condition before cryptographic calculations. The byte coefficient maximum
 is 2,080,800 and the carry remains below 8,200, but these bounds do not imply
 32-bit support. The guard is a product requirement.
 
-The complete compatibility, benchmark, reproducibility, and security-review
-handoff is in `CUSTOM-ED25519-INDEPENDENT-REVIEW-PACKAGE.md`.
+The current compatibility, benchmark, reproducibility, and security-review
+handoff is in `CUSTOM-ED25519-FINAL-INDEPENDENT-REVIEW-PACKAGE.md`. The
+earlier `CUSTOM-ED25519-INDEPENDENT-REVIEW-PACKAGE.md` is historical.
 
 ## Remaining limitations
 

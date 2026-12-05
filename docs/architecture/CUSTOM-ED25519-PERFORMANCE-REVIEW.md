@@ -56,6 +56,31 @@ measured approximately 0.139-0.142 seconds per key and 4.45-4.54 seconds for
 32 keys per pass. The expanded measurements supersede that smaller benchmark
 for cold/repeated and 2-/3-entry comparisons.
 
+## Current GitHub Actions benchmark
+
+The current Custom Ed25519 workflow run
+[`47519589856`](https://github.com/SheydaTeam/spp-copilot/actions/runs/47519589856)
+tested source commit `66bf7e710bde4b38343425170e6c4425cd767e73`. Each job ran
+the validator benchmark five rounds on Linux x86_64 CLI with
+`PHP_INT_SIZE=8`; the exact per-version artifacts are linked in
+`CUSTOM-ED25519-FINAL-INDEPENDENT-REVIEW-PACKAGE.md`.
+
+| PHP | Average seconds/key for 32 entries | Average seconds per 32-entry pass | Peak PHP memory |
+|---|---:|---:|---:|
+| 8.0.30 | 0.206030 | 6.593 | 2,097,152 bytes |
+| 8.1.34 | 0.164448 | 5.262 | 2,097,152 bytes |
+| 8.2.36 | 0.271582 | 8.691 | 2,097,152 bytes |
+| 8.3.37 | 0.203406 | 6.509 | 2,097,152 bytes |
+| 8.4.28 | 0.161193 | 5.158 | 2,097,152 bytes |
+| 8.5.13 | 0.352744 | 11.288 | 2,097,152 bytes |
+
+These are observed CI CLI measurements, not FPM/Apache or request-path
+results. The runner-to-runner variation is substantial, and the 32-entry
+pass range is slower than the earlier local expanded benchmark. Neither data
+set is an approved performance budget. Runtime integration remains blocked
+on a maintainer-approved performance position and actual deployment-SAPI
+measurements; no caching or arithmetic optimization is implemented.
+
 ## Source-derived work per accepted public key
 
 Counts below are static logical operation counts from the checked source,

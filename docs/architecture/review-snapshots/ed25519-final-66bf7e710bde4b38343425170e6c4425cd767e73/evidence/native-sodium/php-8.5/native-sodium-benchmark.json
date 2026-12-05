@@ -1,0 +1,14 @@
+{
+  "php": "8.5.13",
+  "sapi": "cli",
+  "php_int_size": 8,
+  "architecture": "x86_64",
+  "os": "Linux",
+  "libsodium": "1.0.18",
+  "tests": {
+    "tests": 13,
+    "assertions": 282,
+    "skipped": 1
+  },
+  "scope": "PHP CLI API microbenchmark; not Runtime or full-request performance"
+}

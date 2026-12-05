@@ -37,13 +37,16 @@ implementation is permitted.
 same condition before performing cryptographic operations. The isolated
 validator remains unintegrated into Runtime or trust rings.
 
-Local historical PHP 8.0.30–8.5.13 and the verified GitHub Actions run
-`47515256657` provide 64-bit test evidence only. The remote run passed all six
-matrix jobs at source revision `ff40af1669523c43b76c561d1e2433e89a2bab36`;
-it does not test the documentation/workflow changes in this revision. No
-32-bit runtime is supported or required for testing. PHP-FPM, Apache request
-execution, and WordPress interoperability remain separate unverified SAPI
-gates.
+The current Custom Ed25519 Actions run
+[`47519589856`](https://github.com/SheydaTeam/spp-copilot/actions/runs/47519589856)
+passed all six PHP 8.0–8.5 jobs at source commit
+`66bf7e710bde4b38343425170e6c4425cd767e73`. The jobs ran on Linux x86_64 CLI,
+recorded `PHP_INT_SIZE=8`, and passed the custom suite and independent oracle.
+The CI artifacts and benchmark results are catalogued in
+`CUSTOM-ED25519-FINAL-INDEPENDENT-REVIEW-PACKAGE.md`. These results do not
+establish PHP-FPM, Apache request execution, or WordPress interoperability;
+those remain unverified SAPI gates. No 32-bit runtime is supported or
+required for testing.
 
 The arithmetic implementation uses byte-oriented values and bounded integer
 coefficients. That implementation detail does not imply a supported 32-bit

@@ -1,6 +1,24 @@
 # Custom Ed25519 Public-Key Validator Security Review
 
-**Status:** Correctness regressions repaired; compatibility and independent security review remain open
+**Status:** Defined tests and PHP 8.0–8.5 CLI compatibility matrix pass; independent security review and deployment-SAPI evidence remain open
+
+## Current evidence update — 2026-12-05
+
+GitHub Actions run
+[`47519589856`](https://github.com/SheydaTeam/spp-copilot/actions/runs/47519589856)
+passed all six PHP 8.0–8.5 jobs at source commit
+`66bf7e710bde4b38343425170e6c4425cd767e73`. Every job recorded Linux
+x86_64 CLI, `PHP_INT_SIZE=8`, 12 tests / 1,148 assertions, and no failures or
+skips. The independent oracle reported 190 field comparisons, all 32
+deterministic-key classifications, and 326 scalar states for each of 11
+selected traces.
+
+The current implementation status is
+`CUSTOM_VALIDATOR_IMPLEMENTED_TESTS_PASS`. This means the defined tests and
+six-version compatibility matrix passed; it is not production approval,
+Runtime/Trust Ring integration, or an independent cryptographic audit. The
+independent review has not started, no findings or disposition have been
+received, and actual website/installer SAPI execution remains unverified.
 
 The product supports PHP 8.0–8.5 on 64-bit PHP only.
 `PHP_INT_SIZE MUST equal 8.` 32-bit PHP environments are unsupported. This is
@@ -60,10 +78,9 @@ arithmetic APIs enforce the same guard before cryptographic operations. No
 bounds that fit signed 32-bit integers do not alter the approved product
 policy.
 
-The current status is
-`CUSTOM_VALIDATOR_CORRECTNESS_CONFIRMED_PENDING_COMPATIBILITY`. This is not
-an approval for production use or Runtime trust-ring integration, and no
-independent cryptographic audit has occurred.
+The historical status `CUSTOM_VALIDATOR_CORRECTNESS_CONFIRMED_PENDING_COMPATIBILITY`
+was superseded by the current test status above. No 32-bit runtime was tested
+because PHP 32-bit is unsupported.
 
 ## Arithmetic invariants
 
@@ -76,10 +93,9 @@ correct scalar multiplication.
 
 ## Required before release
 
-1. Re-run the updated dedicated GitHub Actions PHP 8.0–8.5 workflow after
-   these changes are committed and pushed to an authorized branch; retain its
-   per-version artifacts. Run `47515256657` is historical evidence for its
-   recorded revision only.
+1. Deliver the exact manifest-bound snapshot to an independent reviewer and
+   obtain written findings and final disposition. Run `47515256657` is
+   historical evidence for its recorded revision only.
 2. Expand arithmetic/property and fuzz coverage beyond the recorded 190 field
    cases and selected scalar/group vectors.
 3. Retain the approved 64-bit-only architecture requirement and verify its
@@ -93,7 +109,7 @@ correct scalar multiplication.
    separately authorized after compatibility and review gates close.
 
 The reproducible test and benchmark matrix, exact source digest, and reviewer
-checklist are in `CUSTOM-ED25519-INDEPENDENT-REVIEW-PACKAGE.md` and
+checklist are in `CUSTOM-ED25519-FINAL-INDEPENDENT-REVIEW-PACKAGE.md` and
 `CUSTOM-ED25519-INDEPENDENT-REVIEW-CHECKLIST.md`.
 
 The approved 64-bit architecture policy, cold/repeated performance analysis,

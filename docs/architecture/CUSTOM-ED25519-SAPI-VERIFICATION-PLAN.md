@@ -27,22 +27,23 @@ detached signature, or executing protected bytecode when
 `SPP-RT-PLATFORM-64BIT-REQUIRED`; it is not an existing registered code.
 This plan does not implement that Runtime preflight.
 
-## Current execution update
+## Current execution update — 2026-12-05
 
-- Custom Ed25519 GitHub Actions run `47515256657` passed the PHP 8.0-8.5
-  matrix on Ubuntu, with 12 tests / 1,148 assertions and the independent
-  oracle in each matrix job. Per-version evidence artifacts were uploaded.
-- Local PHP 8.3.37 and 8.5.13 CLI reruns passed 12 tests / 1,148 assertions.
-- The architecture guards and all requested local suites in this revision
-  passed on PHP 8.3.37 and 8.5.13, both Linux x86_64 CLI with
-  `PHP_INT_SIZE=8`. The updated workflow has not run remotely.
-- The local Apache host has `php_module` and `mpm_prefork_module` loaded
-  and Apache answered a root HTTP request. Isolated PHP/validator HTTP probes
-  were attempted in both the Apache document root and repository subdirectory,
-  but the local virtual host returned 404 for both paths. Apache request
-  execution is therefore NOT RUN, not PASS.
-- `php-fpm`, Docker, and WP-CLI are unavailable in the inspected environment.
-  PHP-FPM and WordPress remain NOT RUN.
+- Custom Ed25519 Actions run
+  [`47519589856`](https://github.com/SheydaTeam/spp-copilot/actions/runs/47519589856)
+  passed all six PHP 8.0–8.5 jobs at commit
+  `66bf7e710bde4b38343425170e6c4425cd767e73`. Each job recorded Linux x86_64,
+  CLI SAPI, `PHP_INT_SIZE=8`, 12 tests / 1,148 assertions, zero skips or
+  failures, plus the independent oracle results.
+- Native Sodium Actions run
+  [`47519589850`](https://github.com/SheydaTeam/spp-copilot/actions/runs/47519589850)
+  also passed all six PHP CLI jobs at that commit. Artifacts record Linux
+  x86_64, `PHP_INT_SIZE=8`, Native Sodium loaded, and libsodium 1.0.18.
+- No PHP-FPM, Apache request, WordPress, or other web-SAPI workflow exists.
+  CLI test success does not establish that the website's PHP process uses a
+  compatible architecture, PHP version, or Sodium extension.
+- The prior custom-validator run `47515256657` is historical evidence for
+  its recorded commit and is superseded by the current run above.
 
 The validator must be exercised in the PHP process that serves the product.
 CLI results do not prove that web SAPIs load the same PHP build, extensions,
@@ -53,8 +54,8 @@ Runtime Native Sodium preflight.
 
 | Environment | Result | Limits |
 |---|---|---|
-| PHP CLI 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, 8.5.13 | Custom suite: 12 tests / 1,148 assertions per version in recorded local runs; Linux x86_64, `PHP_INT_SIZE=8` | CLI only; GitHub Actions run `47515256657` passed all six jobs at its recorded source revision; no web-SAPI evidence |
-| PHP 8.5.13 CLI with Sodium | Native verification function was observed as internal from extension `sodium`; current Native Sodium suite: 13 tests / 282 assertions, one skip | Does not establish web-SAPI availability or production preflight |
+| PHP 8.0–8.5 CLI | Current Custom Ed25519 Actions run: 12 tests / 1,148 assertions per version, no skips; Linux x86_64, `PHP_INT_SIZE=8`; independent oracle passed | CLI only; no web-SAPI evidence |
+| PHP 8.0–8.5 CLI with Native Sodium | Current Native Sodium Actions run: 13 tests / 282 assertions per version, one no-Sodium subprocess skip; Linux x86_64, `PHP_INT_SIZE=8`, libsodium 1.0.18 | Does not establish web-SAPI availability or production preflight |
 | Apache PHP module | `apache2ctl -M` lists `php_module` and `mpm_prefork_module` | Module availability is not an executed request-level test |
 | PHP-FPM | No PHP-FPM executable found in the inspected environment | Not run |
 | WordPress | WP-CLI is unavailable and no WordPress integration environment was used | Not run |

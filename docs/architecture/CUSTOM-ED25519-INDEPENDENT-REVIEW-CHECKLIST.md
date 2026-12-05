@@ -1,8 +1,10 @@
 # Custom Ed25519 Validator — Independent Reviewer Checklist
 
-Review the exact source identified by `CUSTOM-ED25519-AUDIT-SHA256SUMS`.
-Preserve and separately verify the prior
-`CUSTOM-ED25519-INDEPENDENT-REVIEW-SHA256SUMS` for traceability. Do not treat
+Review the exact snapshot identified by
+`CUSTOM-ED25519-FINAL-INDEPENDENT-REVIEW-SHA256SUMS`, not the current working
+tree. The older `CUSTOM-ED25519-AUDIT-SHA256SUMS` and
+`CUSTOM-ED25519-INDEPENDENT-REVIEW-SHA256SUMS` are preserved as historical
+manifests and are not the identity of this final snapshot. Do not treat
 passing tests, the author's analysis, or this checklist as proof of
 cryptographic security. Record each item as **verified**, **finding**, or
 **not assessed**, with independent evidence.
@@ -104,8 +106,9 @@ cryptographic design or mark the independent-audit gate complete.
   supported PHP version; record cold process wall time, validator-body time,
   repeated-in-process time, average per key, peak memory, field-operation
   counts, point additions/doublings, and SAPI.
-- [ ] Assess whether the observed approximately 4.45-4.54 second 32-entry
-  validation pass fits a maintainer-approved performance budget.
+- [ ] Assess the observed 5.158-11.288 second 32-entry CI CLI passes and
+  earlier 4.425-4.664 second local repeated passes against a
+  maintainer-approved performance budget.
 - [ ] Keep local CLI benchmarks distinct from FPM/Apache or full-request
   measurements.
 - [ ] Treat PHP-FPM, Apache PHP, and WordPress as `NOT RUN` unless their actual

@@ -1,0 +1,11 @@
+{
+  "php": "8.5.13",
+  "php_int_size": 8,
+  "os": "Linux",
+  "architecture": "x86_64",
+  "sapi": "cli",
+  "libsodium": "1.0.18",
+  "sodium_loaded": true,
+  "run_id": 47519589850,
+  "commit": "66bf7e710bde4b38343425170e6c4425cd767e73"
+}

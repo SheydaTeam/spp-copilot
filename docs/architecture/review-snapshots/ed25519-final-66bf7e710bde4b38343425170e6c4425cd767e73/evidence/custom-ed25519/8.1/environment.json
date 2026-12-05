@@ -1,0 +1,11 @@
+{
+  "php": {
+    "version": "8.1.34",
+    "int_size": 8,
+    "sapi": "cli"
+  },
+  "os": "Linux",
+  "architecture": "x86_64",
+  "run_id": 47519589856,
+  "commit": "66bf7e710bde4b38343425170e6c4425cd767e73"
+}

@@ -10,21 +10,28 @@ cryptography are excluded.
 
 The Native Sodium workflow is
 `.github/workflows/native-sodium-evidence.yml`. It defines PHP 8.0-8.5 jobs
-and explicitly requires the Native Sodium extension, but no GitHub Actions
-job has been run successfully. The evidence suite has now run locally on
+and explicitly requires the Native Sodium extension. Its current Actions run
+[`47519589850`](https://github.com/SheydaTeam/spp-copilot/actions/runs/47519589850)
+passed all six PHP jobs and four C-regression jobs at source commit
+`66bf7e710bde4b38343425170e6c4425cd767e73`. The PHP artifacts record Linux
+x86_64 CLI, `PHP_INT_SIZE=8`, Native Sodium loaded, and libsodium 1.0.18;
+each job passed 13 tests / 282 assertions with one no-Sodium subprocess skip.
+The C-regression jobs passed for libsodium 1.0.18-FINAL, 1.0.20-FINAL,
+1.0.21-FINAL, and 1.0.22. The evidence suite also ran locally on
 PHP 8.0.30, 8.1.34, 8.2.36, 8.3.6, 8.4.28, and 8.5.13 CLI. Each run passed
 13 tests / 282 assertions with one accurately reported skip: these builds
 still load Sodium under `php -n`, so a no-Sodium subprocess was unavailable.
 A passing CLI run is not evidence that PHP-FPM, Apache, or another
 customer/installer SAPI loads the extension.
 
-Fixture and harness integrity hashes (SHA-256):
+Current fixture and harness integrity hashes (SHA-256), including the workflow
+revision used by Actions run `47519589850`:
 
 - `tests/native-sodium/fixtures/public-key-vectors.php`: `a31a9b705dcb9456321605b9d36d7ffec7c57679864777c19359016d3424de7e`
-- `tests/native-sodium/NativeSodiumEvidenceTest.php`: `34b602794a65e55c210a1731c9864ce9787a4ae6c935108e05be1e096085c722`
+- `tests/native-sodium/NativeSodiumEvidenceTest.php`: `733d30b7f0235f187fc7b2778c76d5e306fa3de2ca09530ccc21426f3953bb9a`
 - `tests/native-sodium/MaximumTranscript.php`: `74ccb6af9b06d666a43028f4e35d467c9f2b80e566dfff2a77b1ecc88b15f941`
 - `tests/native-sodium/probe.php`: `c6b3fcb6802854db23ea460834b3bff19f8510b1acd3c8295927d3d56cd47070`
-- `.github/workflows/native-sodium-evidence.yml`: `47adca463f033330540109c90a565c51d0ddd8ff85ede5487cb7d6d58bdbac13`
+- `.github/workflows/native-sodium-evidence.yml`: `6286119b2d88ce4a32f32846513ab6d30cd27860cef9dc436ea20e0901a6ab1f`
 
 ## A. PHP API capability
 
@@ -267,9 +274,10 @@ passed both accepted keys and all listed negative vectors, including all 38
 non-canonical y/sign-bit encodings. Source review confirms conversion failure
 for malformed point decoding and small-order/subgroup checks in 1.0.18, but
 the conversion path does not explicitly call the canonical-encoding
-predicate. No successful GitHub Actions job, actual web SAPI, exhaustive
-mixed-order set, or WordPress integration run has established the complete
-ADR-004 contract.
+predicate. The successful Actions run above confirms the defined Native
+Sodium suite on six CLI versions; it does not establish the complete ADR-004
+strict-validation contract, actual web-SAPI behavior, exhaustive
+mixed-order rejection, or WordPress integration.
 
 There is no PHP binding for the libsodium C
 `crypto_core_ed25519_is_valid_point()` function, and emulating it is
@@ -317,7 +325,9 @@ Local benchmark evidence (no extrapolation to other PHP versions):
 | Cache / phase | No application cache; first call measured separately, batches warm |
 | Scope | PHP CLI API microbenchmark only; not Runtime/full-request performance |
 
-The Native Sodium workflow was executed as GitHub Actions run
+The following failed run is historical and was superseded by the successful
+current run `47519589850` listed above. The earlier Native Sodium workflow
+was executed as GitHub Actions run
 [`47429039053`](https://github.com/SheydaTeam/spp-copilot/actions/runs/47429039053)
 on `9dc733cc3540bff7b51fe7468dcf078f2ab4fd19`; the run failed. PHP 8.0-8.3
 stopped during dependency installation because the lock selected
@@ -333,9 +343,8 @@ subprocess even though those PHP builds load Sodium under `php -n`. The
 test now reports that environment limitation as a skip. The Native Sodium
 workflow still explicitly requests the real `sodium` extension, and the
 local native-origin tests verify internal PHP extension functions; no
-userland compatibility function is treated as Native Sodium. The Native
-Sodium workflow itself has not been rerun remotely. Its jobs do not execute
-the isolated custom validator.
+userland compatibility function is treated as Native Sodium. The current
+workflow still does not execute the isolated custom validator.
 
 ### No-Sodium and WordPress interoperability boundary
 
@@ -408,9 +417,10 @@ the failing fixture, two RFC keys, seven mixed-order vectors, and base point
 on all six versions. The separate custom-validator GitHub Actions workflow
 has not yet run; no independent cryptographic audit has occurred.
 
-The custom validator remains unintegrated, and its status is
-`CUSTOM_VALIDATOR_CORRECTNESS_CONFIRMED_PENDING_COMPATIBILITY`. This does not
-close the Native Sodium strict-key evidence gap, authorize a trust-ring gate,
-or change the Proposed status of ADR-003 or ADR-004. See
+The custom validator remains unintegrated. Its current status is
+`CUSTOM_VALIDATOR_IMPLEMENTED_TESTS_PASS`, based on the six-version run
+`47519589856`. This does not close the Native Sodium strict-key evidence gap,
+authorize a trust-ring gate, or change the Proposed status of ADR-003 or
+ADR-004. See
 `CUSTOM-ED25519-SCALAR-MULTIPLICATION-INVESTIGATION.md` for exact
 reproduction commands, arithmetic evidence, and limitations.

@@ -6,13 +6,51 @@
 
 Status: **BLOCKED — ADR-003 evidence, ADR-004/014 approval, and implementation authorization**
 
+## Current verified evidence — 2026-12-05
+
+The current source revision is `66bf7e710bde4b38343425170e6c4425cd767e73`
+(`main`). The latest Custom Ed25519, Native Sodium Evidence, and Compiler
+Compatibility push workflows all passed at that exact commit:
+
+| Workflow | Run | PHP matrix result | Additional evidence |
+|---|---|---|---|
+| [Custom Ed25519 Compatibility](https://github.com/SheydaTeam/spp-copilot/actions/runs/47519589856) | `47519589856` | PHP 8.0–8.5 all passed; Linux x86_64 CLI; `PHP_INT_SIZE=8`; 12 tests / 1,148 assertions per version; no failures or skips | 190 field comparisons, 32 deterministic-key classifications, and 326 scalar states for each of 11 traces per version |
+| [Native Sodium Evidence](https://github.com/SheydaTeam/spp-copilot/actions/runs/47519589850) | `47519589850` | PHP 8.0–8.5 all passed; Linux x86_64 CLI; `PHP_INT_SIZE=8`; Native Sodium loaded; libsodium 1.0.18; 13 tests / 282 assertions per version; one no-Sodium subprocess skip | C regression jobs passed for libsodium 1.0.18-FINAL, 1.0.20-FINAL, 1.0.21-FINAL, and 1.0.22 |
+| [Compiler Compatibility](https://github.com/SheydaTeam/spp-copilot/actions/runs/47519589860) | `47519589860` | PHP 8.0–8.5 all passed; 50 tests / 103 assertions per version | The workflow does not record `PHP_INT_SIZE` or runner architecture as explicit artifacts |
+
+The custom-validator benchmark artifacts measured 0.161–0.353 seconds per
+key for 32-key batches, or 5.158–11.288 seconds per 32-key pass, with
+2,097,152 bytes peak PHP memory. These are CI CLI measurements, not website
+request measurements or an approved performance budget. No PHP-FPM, Apache
+request, or WordPress SAPI workflow exists; those environments remain
+`NOT RUN`.
+
+Current validator status: `CUSTOM_VALIDATOR_IMPLEMENTED_TESTS_PASS`. This
+means the defined tests and six-version compatibility matrix passed. It does
+not mean independently audited, production-approved, integrated into Runtime
+or Trust Ring, or authorized for Phase 3. The independent review engagement
+is approved, but no reviewer identity, delivery, review start, findings, or
+approval is recorded. The maintainer owns Release Engineering ratification;
+the runbook remains unratified.
+
+The Phase 3 specification suite passed locally on PHP 8.5.13 CLI: 3 tests /
+18 assertions. This is specification evidence only, not Phase 3
+implementation or authorization.
+
+## Historical progress log
+
+The progress entries below preserve their recorded historical context.
+Statements that a workflow had not run, or that a prior run failed, are
+superseded by the current verified evidence above; they do not describe the
+current workflow state.
+
 ## ADR approval status
 
 | ADR | Status | Phase 3 decision/gate |
 |---|---|---|
 | ADR-001 — SPB Header | **Accepted** (outer-container layout only) | Accepted; does not authorize implementation |
 | ADR-002 — Canonical Signing | **Accepted** by maintainer on 2026-12-04 | Transcript includes the complete `SIGN` entry and its first 18 payload bytes; excludes only the 64-byte signature |
-| ADR-003 — Ed25519 Provider | **Proposed** | Blocking: Native Sodium PHP 8.0-8.5/SAPI matrix, strict-key vectors, Runtime preflight evidence, performance measurements, and explicit approval |
+| ADR-003 — Ed25519 Provider | **Proposed** | Blocking: actual customer-SAPI/Runtime evidence, independent review, deployment constraints, performance decision, and explicit approval |
 | ADR-004 — Public-Key Distribution and Rotation | **Proposed** | Blocking: Native Sodium strict-key validation evidence, Release Engineering ratification of Runtime/key-custody procedures, and implementation-facing ring/rotation tests |
 | ADR-005 — Encryption and Key Management | **Proposed; encryption disabled for MVP** | Not blocking while encryption remains disabled and encryption fields are rejected |
 | ADR-006 through ADR-012 | **Proposed** | Not identified as Phase 3 package-format gates |
@@ -200,27 +238,25 @@ Status: **BLOCKED — ADR-003 evidence, ADR-004/014 approval, and implementation
 
 ## Pending
 
-- Execute the updated Native Sodium and custom-validator GitHub Actions
-  workflows, retain their artifacts/run URLs, and test the actual supported
-  website/installer SAPIs. Local PHP 8.0-8.5 CLI results do not close these
-  execution gates. The custom workflow must first be committed and pushed to
-  an authorized branch; it is absent from GitHub `main`.
-- Obtain independent cryptographic review and do not integrate the custom
-  validator into Runtime or trust rings. The 64-bit policy is approved; a
-  future Runtime preflight and customer-facing diagnostic remain future
-  implementation work and are not authorized here.
-- Resolve whether the native conversion API independently satisfies every
-  ADR-004 validation condition, including mixed-order/subgroup behavior, then
-  close the strict public-key matrix, Runtime-path evidence, and performance
-  requirements before seeking explicit ADR-003 approval.
+- Deliver the immutable review snapshot to an independent reviewer, record
+  the reviewer and delivery evidence, and await written findings and final
+  disposition. Do not treat package preparation as audit completion.
+- Complete deployment evidence in actual supported website/installer SAPIs,
+  including PHP version, `PHP_INT_SIZE`, Native Sodium status, and required
+  native function availability/origin. CLI results do not close this gate.
+- Complete a future Runtime preflight, authenticated package/trust-ring path,
+  and integration-facing tests only after separate authorization. No such
+  Runtime or Trust Ring implementation is authorized here.
+- Resolve ADR-004 requirements and review gates without weakening strict key
+  validation; retain the Proposed status until explicit maintainer approval.
 - Review the revised ADR-004, resolve its remaining provider and release
   engineering dependencies, and explicitly approve the trust-ring policy.
-- Obtain Release Engineering review and ratification of
-  `docs/RELEASE-ENGINEERING-KEYS-AND-RUNTIME-UPDATES.md`, including the
-  product-specific roles, channels, verification utility, and support dates.
-- Obtain explicit maintainer acceptance of the residual risk of proceeding
-  without an independent cryptographic audit, and project-owner/license
-  compatibility sign-off. Neither sign-off is recorded.
+- Obtain the maintainer's explicit Release Engineering ratification of
+  `docs/RELEASE-ENGINEERING-KEYS-AND-RUNTIME-UPDATES.md`, including missing
+  product-specific values and execution evidence.
+- Obtain required explicit maintainer decisions for ADR-003/004/014 and any
+  project-license compatibility position. No approval is inferred from this
+  evidence package.
 - Complete provider- and Runtime-facing tests for strict public-key
   validation, ring parsing/order enforcement, and actual rotation behavior
   only after their implementation is explicitly authorized.
@@ -264,11 +300,11 @@ contracts. ADR-002 approval does not authorize implementation.
 ## Unresolved issues
 
 - ADR-003 selects Native PHP Sodium as the only permitted Runtime backend.
-  The PHP 8.0-8.5/SAPI matrix, strict-validation capability, production
-  preflight behavior, WordPress interoperability, and approved product
-  performance evidence remain outstanding. Local PHP 8.5 CLI evidence does
-  not close these gates. The proposed libsodium floor is 1.0.18; no claim is
-  made that this version has been verified across deployment builds.
+  The Native Sodium API suite passed its PHP 8.0-8.5 CLI matrix at the current
+  source revision, with libsodium 1.0.18 in the tested CI environments.
+  Production preflight behavior, actual website/installer SAPI evidence,
+  WordPress interoperability, independent review, deployment constraints,
+  and a maintainer-approved performance position remain outstanding.
   `sodium_compat` and all fallback backends are rejected and are not Runtime
   dependencies.
 - ADR-004 remains unapproved pending review of record ordering, strict key

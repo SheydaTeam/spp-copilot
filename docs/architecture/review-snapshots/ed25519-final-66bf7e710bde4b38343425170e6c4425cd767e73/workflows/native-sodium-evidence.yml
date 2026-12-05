@@ -1,0 +1,97 @@
+name: Native Sodium Evidence
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  native-sodium:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.0', '8.1', '8.2', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP with Native Sodium
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: sodium
+          coverage: none
+      - name: Require 64-bit PHP
+        run: |
+          php -r '
+          if (PHP_INT_SIZE !== 8) {
+              fwrite(STDERR, "Unsupported test environment: PHP_INT_SIZE must equal 8; got " . PHP_INT_SIZE . PHP_EOL);
+              exit(1);
+          }
+          printf("PHP %s; PHP_INT_SIZE=%d; SAPI=%s; OS=%s; architecture=%s\n",
+              PHP_VERSION, PHP_INT_SIZE, PHP_SAPI, php_uname("s"), php_uname("m"));
+          '
+      - name: Install development dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+      - name: Run native Sodium evidence tests
+        run: vendor/bin/phpunit --configuration tests/native-sodium/phpunit.xml
+      - name: Record exact Native Sodium environment
+        run: |
+          php -r 'echo json_encode(["php"=>PHP_VERSION,"php_int_size"=>PHP_INT_SIZE,"os"=>php_uname("s"),"architecture"=>php_uname("m"),"sapi"=>PHP_SAPI,"libsodium"=>SODIUM_LIBRARY_VERSION,"sodium_loaded"=>extension_loaded("sodium")], JSON_PRETTY_PRINT), PHP_EOL;' \
+            > native-sodium-environment.json
+      - name: Upload environment evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-sodium-environment-${{ matrix.php }}
+          path: native-sodium-environment.json
+      - name: Compare independent native API probes
+        run: |
+          php tests/native-sodium/probe.php > /tmp/native-sodium-probe-a.json
+          php tests/native-sodium/probe.php > /tmp/native-sodium-probe-b.json
+          diff -u /tmp/native-sodium-probe-a.json /tmp/native-sodium-probe-b.json
+      - name: Benchmark maximum transcript verification
+        run: php tests/native-sodium/benchmark.php > native-sodium-benchmark.json
+      - name: Upload benchmark evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-sodium-php-${{ matrix.php }}
+          path: native-sodium-benchmark.json
+
+  libsodium-c-regression:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        libsodium: ['1.0.18-FINAL', '1.0.20-FINAL', '1.0.21-FINAL', '1.0.22']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build prerequisites
+        run: sudo apt-get update -qq && sudo apt-get install -y build-essential pkg-config autoconf automake libtool
+      - name: Build exact libsodium tag
+        run: |
+          git clone --quiet --branch "${{ matrix.libsodium }}" https://github.com/jedisct1/libsodium.git libsodium-src
+          cd libsodium-src
+          # Keep autoreconf's local config scripts; old autogen.sh downloads can accept HTML error pages.
+          test -f configure || DO_NOT_UPDATE_CONFIG_SCRIPTS=1 ./autogen.sh
+          ./configure --prefix="$GITHUB_WORKSPACE/libsodium-prefix" --disable-shared --enable-static
+          make -j2
+          make install
+      - name: Compile conversion regression probe
+        run: |
+          cat > libsodium-conversion-probe.c <<'EOF'
+          #include <sodium.h>
+          #include <stdio.h>
+          int main(void) {
+              unsigned char pk[32] = {9};
+              unsigned char result[32] = {0};
+              if (sodium_init() < 0) return 2;
+              return crypto_sign_ed25519_pk_to_curve25519(result, pk) == 0 ? 0 : 1;
+          }
+          EOF
+          gcc -Ilibsodium-prefix/include libsodium-conversion-probe.c libsodium-prefix/lib/libsodium.a -lpthread -o libsodium-conversion-probe
+      - name: Require 09 conversion regression to reject
+        run: |
+          set +e
+          ./libsodium-conversion-probe
+          rc=$?
+          set -e
+          test "$rc" -eq 1

@@ -1,0 +1,12 @@
+{
+  "php": "8.0.30",
+  "sapi": "cli",
+  "php_int_size": 8,
+  "architecture": "x86_64",
+  "os": "Linux",
+  "entries": 32,
+  "average_seconds_per_key": 0.20603,
+  "average_seconds_per_pass": 6.593,
+  "peak_php_memory_bytes": 2097152,
+  "scope": "PHP CLI benchmark only"
+}

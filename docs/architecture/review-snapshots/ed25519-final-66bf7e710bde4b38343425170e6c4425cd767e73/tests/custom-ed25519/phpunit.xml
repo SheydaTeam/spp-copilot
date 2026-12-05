@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit bootstrap="../../vendor/autoload.php" colors="true">
+    <testsuites>
+        <testsuite name="SPP Custom Ed25519 Validator">
+            <directory>.</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

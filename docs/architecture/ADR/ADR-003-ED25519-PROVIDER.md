@@ -257,12 +257,12 @@ website SAPI loads it.
 
 | PHP | Required environment evidence | Status in this review |
 |---|---|---|
-| 8.0 | Native extension in target SAPI; APIs/constants; libsodium >=1.0.18; RFC 8032 and malformed-input tests; strict-key vectors; exact Runtime path | CI attempt blocked during dependency install; tests not run |
-| 8.1 | Same evidence as PHP 8.0 | CI attempt blocked during dependency install; tests not run |
-| 8.2 | Same evidence as PHP 8.0 | CI attempt blocked during dependency install; tests not run |
-| 8.3 | Same evidence as PHP 8.0 | CI attempt blocked during dependency install; tests not run |
-| 8.4 | Same evidence as PHP 8.0 | CI tests ran but failed the required no-Sodium subprocess test |
-| 8.5 | Same evidence as PHP 8.0 | Local CLI API/vector evidence; CI tests ran but failed the required no-Sodium subprocess test |
+| 8.0 | Native extension in target SAPI; APIs/constants; libsodium >=1.0.18; RFC 8032 and malformed-input tests; strict-key vectors; exact Runtime path | Actions run `47519589850`: CLI suite passed (13 tests / 282 assertions; one no-Sodium subprocess skip), Linux x86_64, `PHP_INT_SIZE=8`, libsodium 1.0.18. Actual Runtime and website SAPI remain untested |
+| 8.1 | Same evidence as PHP 8.0 | Same current Actions result and limits |
+| 8.2 | Same evidence as PHP 8.0 | Same current Actions result and limits |
+| 8.3 | Same evidence as PHP 8.0 | Same current Actions result and limits |
+| 8.4 | Same evidence as PHP 8.0 | Same current Actions result and limits |
+| 8.5 | Same evidence as PHP 8.0 | Same current Actions result and limits |
 
 No PHP version may be claimed as Native Sodium-supported solely because
 PHP's distribution bundles the extension. The build/release matrix must test
@@ -377,9 +377,11 @@ The maintainer-authorized custom public-key validator remains a separate
 component. Native PHP Sodium is the sole detached-signature backend. The
 custom implementation remains isolated and unintegrated. A reproducible
 `[L]P` failure was traced to fixed-width field subtraction underflow and
-corrected; local PHP 8.0-8.5 CLI regression/oracle tests now pass. The
-GitHub Actions workflow run `47515256657` passed its six-version 64-bit
-matrix at the recorded source revision; the updated workflow and independent
-cryptographic review remain open. The architecture policy is explicitly
+corrected; local PHP 8.0-8.5 CLI regression/oracle tests now pass. Current
+GitHub Actions run `47519589856` passed the six-version 64-bit custom matrix
+at source commit `66bf7e710bde4b38343425170e6c4425cd767e73`. The separate
+Native Sodium API suite passed run `47519589850` on the same commit. Actual
+Runtime/SAPI evidence and independent cryptographic review remain open. The
+architecture policy is explicitly
 approved, but this does not change this ADR's Proposed status, establish the
 Native Sodium strict-key contract, or authorize Runtime trust-ring integration.

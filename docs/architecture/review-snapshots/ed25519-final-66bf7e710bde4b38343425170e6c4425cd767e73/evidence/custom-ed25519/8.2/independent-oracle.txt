@@ -1,0 +1,3 @@
+field arithmetic: 190 independent boundary/random cases matched
+32 deterministic public-key classifications passed
+326 scalar states matched for each of 11 traces

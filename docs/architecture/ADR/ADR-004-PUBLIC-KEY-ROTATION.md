@@ -24,6 +24,14 @@ ADR-002 defines a 16-byte key ID in the final `SIGN` envelope. This ADR
 defines how that ID maps to an embedded key record and how product releases
 introduce, overlap, retire, or urgently remove keys.
 
+Current evidence update (2026-12-05): the isolated custom validator passed
+its PHP 8.0–8.5 CLI compatibility matrix in Actions run `47519589856`, and
+the Native Sodium API suite passed its corresponding matrix in run
+`47519589850`, both at commit
+`66bf7e710bde4b38343425170e6c4425cd767e73`. Neither run executes a Runtime
+trust-ring parser or proves the complete ring admission and rotation path.
+The custom validator has not received an independent security review.
+
 All Ed25519 detached signatures in this ADR—including SPB package
 signatures, Runtime release manifests, release-key transitions, recovery
 authorization, and offline updates—must be verified using the native PHP
@@ -495,11 +503,13 @@ or Runtime conformance test gates below.
 The custom public-key validator source is isolated and not integrated. Its
 deterministic-key `[L]P` failure was traced to fixed-width field subtraction
 underflow and corrected; local PHP 8.0-8.5 CLI suites and independent
-affine-oracle comparisons pass. The 64-bit architecture policy is approved;
-the updated workflow and independent cryptographic review remain open. It
-must not be used as a trust-ring gate until those gates and separate
-implementation authorization are complete. This implementation status does
-not alter the strict ADR-004 contract or authorize Phase 3.
+affine-oracle comparisons pass. Current custom-validator run `47519589856`
+passed all six 64-bit matrix jobs at the recorded commit. The 64-bit
+architecture policy is approved; independent cryptographic review and
+Runtime/trust-ring evidence remain open. It must not be used as a trust-ring
+gate until those gates and separate implementation authorization are
+complete. This implementation status does not alter the strict ADR-004
+contract or authorize Phase 3.
 
 ## Approval gate
 

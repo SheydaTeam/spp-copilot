@@ -155,11 +155,12 @@ The independent Python affine oracle passed 190 field comparisons and
 compared 326 scalar states for each of the failing fixture, two RFC keys,
 seven mixed-order points, and the base point on every version. It also
 independently classified all 32 deterministic keys. The dedicated workflow
-is `.github/workflows/custom-ed25519-compatibility.yml`; GitHub Actions run
-`47515256657` subsequently completed all six PHP jobs successfully at source
-revision `ff40af1669523c43b76c561d1e2433e89a2bab36`. This is remote evidence
-for that revision only, not for uncommitted changes. A current PHP 8.5.13 CLI
-rerun passed the suite, field/scalar oracle, and fixture classifications.
+is `.github/workflows/custom-ed25519-compatibility.yml`; current GitHub Actions
+run `47519589856` passed all six PHP jobs at source commit
+`66bf7e710bde4b38343425170e6c4425cd767e73`. Each job recorded Linux x86_64
+CLI and `PHP_INT_SIZE=8`, passed 12 tests / 1,148 assertions, and ran the
+independent oracle. A current PHP 8.5.13 CLI rerun also passed the suite,
+field/scalar oracle, and fixture classifications.
 The custom validator, field, and point entry points must reject execution
 unless `PHP_INT_SIZE === 8`; no 32-bit jobs are permitted.
 
@@ -167,11 +168,13 @@ Cold-process/repeated validation measurements and source-derived operation
 counts are recorded separately in `CUSTOM-ED25519-PERFORMANCE-REVIEW.md`;
 they are not WordPress request measurements. Actual PHP-FPM, Apache request,
 and WordPress results remain `NOT RUN`; see
-`CUSTOM-ED25519-SAPI-VERIFICATION-PLAN.md`. Native Sodium was verified only
-in the available PHP 8.5 CLI process, not in a website SAPI. No custom
-signing or signature verification is permitted. See
-`CUSTOM-ED25519-INDEPENDENT-REVIEW-PACKAGE.md` for exact source manifests,
-results, benchmarks, and architecture limitations.
+`CUSTOM-ED25519-SAPI-VERIFICATION-PLAN.md`. Native Sodium's six-version CLI
+suite passed in Actions run `47519589850` at the same commit, with libsodium
+1.0.18 recorded in each environment artifact. No PHP-FPM, Apache request,
+WordPress, or website-SAPI result exists. No custom signing or signature
+verification is permitted. See
+`CUSTOM-ED25519-FINAL-INDEPENDENT-REVIEW-PACKAGE.md` for exact source
+manifests, results, benchmarks, and architecture limitations.
 
 ## Native verification performance
 
