@@ -70,7 +70,8 @@ jobs:
         run: |
           git clone --quiet --branch "${{ matrix.libsodium }}" https://github.com/jedisct1/libsodium.git libsodium-src
           cd libsodium-src
-          test -f configure || ./autogen.sh
+          # Keep autoreconf's local config scripts; old autogen.sh downloads can accept HTML error pages.
+          test -f configure || DO_NOT_UPDATE_CONFIG_SCRIPTS=1 ./autogen.sh
           ./configure --prefix="$GITHUB_WORKSPACE/libsodium-prefix" --disable-shared --enable-static
           make -j2
           make install
