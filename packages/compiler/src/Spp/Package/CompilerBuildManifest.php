@@ -68,7 +68,12 @@ final class CompilerBuildManifest
 
     public static function buildId(string $cbm): string
     {
-        return substr(self::domainSeparatedDigest($cbm), 0, 32);
+        $hex = substr(self::domainSeparatedDigest($cbm), 0, 32);
+        $raw = hex2bin($hex);
+        if ($raw === false || strlen($raw) !== 16) {
+            throw new InvalidSpbException('SPP-META-CBM-BUILD-ID', 'Compiler build ID must contain 16 raw bytes.');
+        }
+        return $raw;
     }
 
     private static function validateFieldOne(?string $value): void

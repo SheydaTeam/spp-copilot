@@ -50,7 +50,7 @@ final class SpbMetaTest extends TestCase
         );
         self::assertSame(
             'e952905694f02bc90a4df32e7f93dab0',
-            CompilerBuildManifest::buildId($cbm),
+            bin2hex(CompilerBuildManifest::buildId($cbm)),
         );
     }
 

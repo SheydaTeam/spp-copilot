@@ -1,0 +1,7 @@
+docs/proposals/PHASE-3-BYTECODE-RESOURCE-LIMITS-PROPOSAL.md
+docs/proposals/SPEC-SERIALIZED-CODE-PROPOSAL.md
+docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md
+docs/reports/phase3-r01/staged-diff.patch
+docs/reports/phase3-r01/status.txt
+docs/reports/phase3-r01/tracked-diff.patch
+docs/reports/phase3-r01/untracked.txt

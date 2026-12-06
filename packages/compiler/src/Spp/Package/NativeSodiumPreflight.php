@@ -62,13 +62,18 @@ final class NativeSodiumPreflight
             $tamperedSignature = $signature;
             $tamperedSignature[0] = chr(ord($tamperedSignature[0]) ^ 1);
             $invalid = sodium_crypto_sign_verify_detached($tamperedSignature, $message, $publicKey);
+            $invalidMessage = sodium_crypto_sign_verify_detached(
+                $signature,
+                "\x00",
+                $publicKey,
+            );
         } catch (\Throwable $exception) {
             throw new NativeSodiumPreflightException(
                 'SPP-RT-CRYPTO-NATIVE-SODIUM-REQUIRED',
                 'Native Sodium preflight known-answer check failed.',
             );
         }
-        if ($valid !== true || $invalid !== false) {
+        if ($valid !== true || $invalid !== false || $invalidMessage !== false) {
             throw new NativeSodiumPreflightException(
                 'SPP-RT-CRYPTO-NATIVE-SODIUM-REQUIRED',
                 'Native Sodium preflight known-answer or tampering check failed.',

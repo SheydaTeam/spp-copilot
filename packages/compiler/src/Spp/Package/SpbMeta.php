@@ -62,9 +62,6 @@ final class SpbMeta
             $offset += $valueLength;
 
             if (($tag & 0x8000) === 0) {
-                if ($minor !== 0) {
-                    throw new InvalidSpbException('SPP-META-UNKNOWN-NONCRITICAL', 'Unsupported unknown non-critical META field.');
-                }
                 $previousTag = $tag;
                 continue;
             }
@@ -137,7 +134,9 @@ final class SpbMeta
 
         $features = $fields[0x800B];
         $featureCount = self::u16($features, 0);
-        if ($featureCount > 64 || strlen($features) !== 2 + ($featureCount * 2)) {
+        if ($featureCount !== 0
+            || $featureCount > 64
+            || strlen($features) !== 2 + ($featureCount * 2)) {
             throw new InvalidSpbException('SPP-META-FEATURES', 'SPB META required-feature encoding is invalid.');
         }
         $previousFeature = 0;

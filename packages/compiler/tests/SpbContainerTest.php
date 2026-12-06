@@ -152,6 +152,41 @@ final class SpbContainerTest extends TestCase
         self::assertCount(32, SpbContainer::parse($thirtyTwo)->getSections());
     }
 
+    public function testRejectsHighU64SectionOffset(): void
+    {
+        $bytes = self::buildContainer([
+            'META' => str_repeat("\x00", 148),
+            'CONS' => "\x00",
+            'SYMB' => "\x00",
+            'CODE' => "\x00",
+            'SIGN' => "\x00\x01" . str_repeat("\x22", 16) . str_repeat("\x33", 64),
+        ]);
+        $metaEntryOffset = 64;
+        $bytes = substr_replace($bytes, "\x01", $metaEntryOffset + 8, 1);
+
+        $this->expectException(InvalidSpbException::class);
+        SpbContainer::parse($bytes);
+    }
+
+    public function testRejectsThirtyThreeEntryContainer(): void
+    {
+        $sections = [
+            'META' => str_repeat("\x00", 148),
+            'CONS' => "\x00",
+            'SYMB' => "\x00",
+            'CODE' => "\x00",
+        ];
+        for ($index = 0; $index < 28; $index++) {
+            $sections[sprintf('B%03d', $index)] = "\x01";
+        }
+        $sections['SIGN'] = "\x00\x01" . str_repeat("\x22", 16) . str_repeat("\x33", 64);
+
+        $bytes = self::buildContainer($sections);
+
+        $this->expectException(InvalidSpbException::class);
+        SpbContainer::parse($bytes);
+    }
+
     public function testRejectsUnsupportedSignAlgorithm(): void
     {
         $bytes = self::buildContainer([
