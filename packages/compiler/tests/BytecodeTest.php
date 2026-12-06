@@ -268,6 +268,73 @@ PHP);
 
         $this->expectException(InvalidBytecodeException::class);
         (new BytecodeVerifier())->verify($program);
+        self::assertSame(2, count($target->parameters));
+    }
+
+    public function testVerifierRejectsFunctionCallWithWrongFixedArity(): void
+    {
+        $target = new BytecodeFunction(
+            'target',
+            0,
+            [
+                new \Spp\Compiler\Bytecode\BytecodeParameter('left', null, null),
+                new \Spp\Compiler\Bytecode\BytecodeParameter('right', null, null),
+            ],
+            null,
+            2,
+            "\x12\x00",
+            'weak',
+            null,
+            [],
+        );
+        $assembler = new BytecodeAssembler();
+        $assembler->emit('CONST', [0]);
+        $assembler->emit('FUNCTION_CALL', [0, 1, 0]);
+        $assembler->emit('RETURN', [1]);
+        $caller = new BytecodeFunction('caller', 1, [], null, 0, $assembler->assemble(), 'weak', null, []);
+        $program = new BytecodeProgram(
+            [new ConstantEntry('int', 1)],
+            ['target', 'caller'],
+            [$target, $caller],
+        );
+
+        try {
+            (new BytecodeVerifier())->verify($program);
+            self::fail('Fixed-arity function call with one argument should be rejected.');
+        } catch (InvalidBytecodeException $exception) {
+            self::assertSame('SPP-BC-CALL-ARITY', $exception->diagnosticCode);
+        }
+    }
+
+    public function testVerifierAcceptsFixedArityAndRejectsOptionalVariadicOnlyWhereUnsupported(): void
+    {
+        $target = new BytecodeFunction(
+            'target',
+            0,
+            [
+                new \Spp\Compiler\Bytecode\BytecodeParameter('value', null, null),
+                new \Spp\Compiler\Bytecode\BytecodeParameter('fallback', null, 0),
+            ],
+            null,
+            2,
+            "\x12\x00",
+            'weak',
+            null,
+            [],
+        );
+        $assembler = new BytecodeAssembler();
+        $assembler->emit('CONST', [0]);
+        $assembler->emit('FUNCTION_CALL', [0, 1, 0]);
+        $assembler->emit('RETURN', [1]);
+        $caller = new BytecodeFunction('caller', 1, [], null, 1, $assembler->assemble(), 'weak', null, []);
+        $program = new BytecodeProgram(
+            [new ConstantEntry('int', 1)],
+            ['target', 'caller'],
+            [$target, $caller],
+        );
+
+        (new BytecodeVerifier())->verify($program);
+        self::assertSame(2, count($target->parameters));
     }
 
     public function testVerifierRejectsOutOfRangeParameterDefaultConstants(): void
@@ -396,6 +463,29 @@ PHP);
 
         $this->expectException(InvalidBytecodeException::class);
         (new BytecodeVerifier())->verify($program);
+    }
+
+    public function testVerifierRejectsHaltInsideAFunction(): void
+    {
+        $function = new BytecodeFunction(
+            'haltInside',
+            0,
+            [],
+            null,
+            0,
+            "\x14",
+            'weak',
+            null,
+            [],
+        );
+        $program = new BytecodeProgram([], ['haltInside'], [$function]);
+
+        try {
+            (new BytecodeVerifier())->verify($program);
+            self::fail('HALT inside a function descriptor should be rejected.');
+        } catch (InvalidBytecodeException $exception) {
+            self::assertSame('SPP-BC-HALT-IN-FUNCTION', $exception->diagnosticCode);
+        }
     }
 
     public function testVerifierRejectsUnknownOpcodeAndOutOfRangeConstant(): void

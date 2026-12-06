@@ -65,6 +65,7 @@ final class SpbMeta
                 if ($minor !== 0) {
                     throw new InvalidSpbException('SPP-META-UNKNOWN-NONCRITICAL', 'Unsupported unknown non-critical META field.');
                 }
+                $previousTag = $tag;
                 continue;
             }
             if ($tag < 0x8001 || $tag > 0x800B) {

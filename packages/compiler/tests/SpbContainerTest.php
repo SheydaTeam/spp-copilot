@@ -181,6 +181,54 @@ final class SpbContainerTest extends TestCase
         SpbContainer::parse($bytes);
     }
 
+    public function testRejectsHighUnsigned64BitBounds(): void
+    {
+        $bytes = self::buildContainer([
+            'META' => str_repeat("\x00", 148),
+            'CONS' => "\x00",
+            'SYMB' => "\x00",
+            'CODE' => "\x00",
+            'SIGN' => "\x00\x01" . str_repeat("\x22", 16) . str_repeat("\x33", 64),
+        ]);
+        $bytes = substr_replace($bytes, pack('N', 1) . pack('N', 0), 36, 8);
+
+        $this->expectException(InvalidSpbException::class);
+        SpbContainer::parse($bytes);
+    }
+
+    public function testRejectsOverlappingSectionRanges(): void
+    {
+        $bytes = self::buildContainer([
+            'META' => str_repeat("\x00", 148),
+            'CONS' => "\x00",
+            'SYMB' => "\x00",
+            'CODE' => "\x00",
+            'SIGN' => "\x00\x01" . str_repeat("\x22", 16) . str_repeat("\x33", 64),
+        ]);
+        $consEntry = 64 + (1 * 32);
+        $bytes = substr_replace($bytes, self::u64be(224), $consEntry + 8, 8);
+
+        $this->expectException(InvalidSpbException::class);
+        SpbContainer::parse($bytes);
+    }
+
+    public function testRejectsDuplicateAndOutOfPlaceUnknownSections(): void
+    {
+        $bytes = self::buildContainer([
+            'META' => str_repeat("\x00", 148),
+            'CONS' => "\x00",
+            'SYMB' => "\x00",
+            'CODE' => "\x00",
+            'AAAA' => "\x01",
+            'SIGN' => "\x00\x01" . str_repeat("\x22", 16) . str_repeat("\x33", 64),
+        ]);
+        $directorySymb = 64 + (2 * 32);
+        $bytes = substr_replace($bytes, 'AAAA', $directorySymb, 4);
+
+        $this->expectException(InvalidSpbException::class);
+        SpbContainer::parse($bytes);
+    }
+
     private static function buildContainer(array $sections, bool $omitSign = false, bool $unsortedUnknown = false): string
     {
         $sign = $sections['SIGN'] ?? "\x00\x01" . str_repeat("\x22", 16) . str_repeat("\x33", 64);

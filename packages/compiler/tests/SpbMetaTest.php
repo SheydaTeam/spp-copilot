@@ -77,6 +77,43 @@ final class SpbMetaTest extends TestCase
         SpbMeta::parse($bytes);
     }
 
+    public function testRejectsCbmWithInvalidSourceRevisionEncoding(): void
+    {
+        $cbm = self::goldenCbm();
+        $fieldTwoOffset = 34;
+        $cbm = substr_replace($cbm, "\x00", $fieldTwoOffset, 1);
+
+        $this->expectException(InvalidSpbException::class);
+        CompilerBuildManifest::validate($cbm);
+    }
+
+    public function testRejectsDuplicateUnknownNoncriticalTlvTags(): void
+    {
+        $bytes = hex2bin(
+            '5350424d455441310001000000000094'
+            . '000b0000'
+            . '8001000861636d652e737070'
+            . '8002001000112233445546778899aabbccddeeff'
+            . '80030006000100000000'
+            . '80040006000100000000'
+            . '80050006000100000000'
+            . '80060006000100020000'
+            . '80070006000800000000'
+            . '8008000600080005ffff'
+            . '80090006000100020003'
+            . '800a0010e952905694f02bc90a4df32e7f93dab0'
+            . '800b00020000',
+        );
+        $duplicateUnknown = pack('n', 0x4001) . pack('n', 1) . "\x01"
+            . pack('n', 0x4001) . pack('n', 1) . "\x02";
+        $bytes = substr($bytes, 0, 20) . $duplicateUnknown . substr($bytes, 20);
+        $bytes = substr_replace($bytes, pack('N', strlen($bytes)), 12, 4);
+        $bytes = substr_replace($bytes, pack('n', 13), 16, 2);
+
+        $this->expectException(InvalidSpbException::class);
+        SpbMeta::parse($bytes);
+    }
+
     private static function goldenCbm(): string
     {
         return hex2bin(

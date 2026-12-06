@@ -23,6 +23,7 @@ final class BytecodeVerifier
 
         $functionSymbols = [];
         $functionIndexes = [];
+        $functionDescriptors = [];
         foreach ($program->functions as $functionIndex => $function) {
             if (!$function instanceof BytecodeFunction) {
                 $this->fail('SPP-BC-FUNCTION-DESCRIPTOR', 'Function descriptor is invalid.');
@@ -38,9 +39,11 @@ final class BytecodeVerifier
             }
             $functionSymbols[$function->symbolIndex] = true;
             $functionIndexes[$functionIndex] = true;
+            $functionDescriptors[$function->symbolIndex] = $function;
         }
 
         $methodSymbols = [];
+        $methodDescriptors = [];
         foreach ($program->classes as $class) {
             if (!$class instanceof BytecodeClassDescriptor || !isset($program->symbols[$class->symbolIndex])) {
                 $this->fail('SPP-BC-CLASS-DESCRIPTOR', 'Class descriptor has an invalid symbol reference.');
@@ -75,11 +78,19 @@ final class BytecodeVerifier
                     $this->fail('SPP-BC-CLASS-METHOD-FUNCTION', 'Class method references an unknown function descriptor.');
                 }
                 $methodSymbols[$method->symbolIndex] = true;
+                $methodDescriptors[$method->symbolIndex] = $method;
             }
         }
 
         foreach ($program->functions as $function) {
-            $this->verifyFunction($program, $function, $functionSymbols, $methodSymbols);
+            $this->verifyFunction(
+                $program,
+                $function,
+                $functionSymbols,
+                $methodSymbols,
+                $functionDescriptors,
+                $methodDescriptors,
+            );
         }
     }
 
@@ -131,6 +142,8 @@ final class BytecodeVerifier
         BytecodeFunction $function,
         array $functionSymbols,
         array $methodSymbols,
+        array $functionDescriptors,
+        array $methodDescriptors,
     ): void
     {
         if ($function->localCount < count($function->parameters)) {
@@ -161,7 +174,15 @@ final class BytecodeVerifier
         $byOffset = [];
         foreach ($instructions as $index => $instruction) {
             $byOffset[$instruction->offset] = $index;
-            $this->verifyInstructionOperands($program, $function, $instruction, $functionSymbols, $methodSymbols);
+            $this->verifyInstructionOperands(
+                $program,
+                $function,
+                $instruction,
+                $functionSymbols,
+                $methodSymbols,
+                $functionDescriptors,
+                $methodDescriptors,
+            );
         }
         foreach ($function->sourceMap as $sourceOffset => $range) {
             if (!isset($byOffset[$sourceOffset]) || !$range instanceof \Spp\Compiler\SourceRange) {
@@ -228,6 +249,8 @@ final class BytecodeVerifier
         DecodedInstruction $instruction,
         array $functionSymbols,
         array $methodSymbols,
+        array $functionDescriptors,
+        array $methodDescriptors,
     ): void
     {
         $mnemonic = $instruction->definition->mnemonic;
@@ -246,11 +269,29 @@ final class BytecodeVerifier
             if (!isset($program->symbols[$operands[0]])) {
                 $this->fail('SPP-BC-SYMBOL-INDEX', 'Call symbol index is out of range.');
             }
-            if ($mnemonic === 'FUNCTION_CALL' && !isset($functionSymbols[$operands[0]])) {
-                $this->fail('SPP-BC-FUNCTION-REFERENCE', 'FUNCTION_CALL target has no function descriptor.');
+            if ($mnemonic === 'FUNCTION_CALL') {
+                if (!isset($functionSymbols[$operands[0]])) {
+                    $this->fail('SPP-BC-FUNCTION-REFERENCE', 'FUNCTION_CALL target has no function descriptor.');
+                }
+                $target = $functionDescriptors[$operands[0]] ?? null;
+                if (!$target instanceof BytecodeFunction) {
+                    $this->fail('SPP-BC-FUNCTION-REFERENCE', 'FUNCTION_CALL target descriptor is invalid.');
+                }
+                $this->validateCallArity($operands[1], $target->parameters, 'SPP-BC-CALL-ARITY');
             }
-            if ($mnemonic === 'METHOD_CALL' && !isset($methodSymbols[$operands[0]])) {
-                $this->fail('SPP-BC-METHOD-REFERENCE', 'METHOD_CALL target has no class method descriptor.');
+            if ($mnemonic === 'METHOD_CALL') {
+                if (!isset($methodSymbols[$operands[0]]) || !isset($methodDescriptors[$operands[0]])) {
+                    $this->fail('SPP-BC-METHOD-REFERENCE', 'METHOD_CALL target has no class method descriptor.');
+                }
+                $method = $methodDescriptors[$operands[0]];
+                if ($method->functionIndex === null) {
+                    $this->fail('SPP-BC-METHOD-REFERENCE', 'METHOD_CALL target has no executable function descriptor.');
+                }
+                $target = $program->functions[$method->functionIndex] ?? null;
+                if (!$target instanceof BytecodeFunction) {
+                    $this->fail('SPP-BC-METHOD-REFERENCE', 'METHOD_CALL target function descriptor is invalid.');
+                }
+                $this->validateCallArity($operands[1], $target->parameters, 'SPP-BC-CALL-ARITY');
             }
             if (!in_array($operands[2], [0, 1], true)) {
                 $this->fail('SPP-BC-TYPING-MODE', 'Call-site typing mode must be weak (0) or strict (1).');
@@ -261,6 +302,35 @@ final class BytecodeVerifier
         }
         if ($mnemonic === 'HALT') {
             $this->fail('SPP-BC-HALT-IN-FUNCTION', 'HALT is not valid inside a function descriptor.');
+        }
+    }
+
+    private function validateCallArity(int $argc, array $parameters, string $diagnosticCode): void
+    {
+        $minimum = 0;
+        $optionalStarted = false;
+        foreach ($parameters as $index => $parameter) {
+            if (!$parameter instanceof BytecodeParameter) {
+                $this->fail('SPP-BC-PARAMETER-DESCRIPTOR', 'Parameter descriptor is invalid.');
+            }
+            if ($parameter->defaultConstant !== null) {
+                $optionalStarted = true;
+                continue;
+            }
+            if ($optionalStarted) {
+                $this->fail(
+                    'SPP-BC-PARAMETER-DEFAULT-ORDER',
+                    'A required parameter may not follow an optional parameter.',
+                );
+            }
+            $minimum++;
+        }
+        if ($argc < $minimum || $argc > count($parameters)) {
+            $this->fail(
+                $diagnosticCode,
+                'Call argument count ' . $argc
+                    . ' is outside descriptor arity ' . $minimum . '-' . count($parameters) . '.',
+            );
         }
     }
 

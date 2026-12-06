@@ -18,6 +18,16 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
+      - name: Require 64-bit PHP
+        run: |
+          php -r '
+          if (PHP_INT_SIZE !== 8) {
+              fwrite(STDERR, "Unsupported test environment: PHP_INT_SIZE must equal 8; got " . PHP_INT_SIZE . PHP_EOL);
+              exit(1);
+          }
+          printf("PHP %s; PHP_INT_SIZE=%d; SAPI=%s; OS=%s; architecture=%s\n",
+              PHP_VERSION, PHP_INT_SIZE, PHP_SAPI, php_uname("s"), php_uname("m"));
+          '
       - name: Install dependencies
         run: composer update --prefer-dist --no-progress --no-interaction
       - name: Run compiler tests

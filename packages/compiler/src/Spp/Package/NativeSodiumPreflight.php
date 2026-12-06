@@ -43,5 +43,36 @@ final class NativeSodiumPreflight
                 'Native Sodium Ed25519 key/signature constants are invalid.',
             );
         }
+        $message = '';
+        $publicKey = hex2bin('d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a');
+        $signature = hex2bin(
+            'e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155'
+            . '5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b',
+        );
+        if ($publicKey === false || $signature === false
+            || strlen($publicKey) !== 32
+            || strlen($signature) !== 64) {
+            throw new NativeSodiumPreflightException(
+                'SPP-RT-CRYPTO-NATIVE-SODIUM-REQUIRED',
+                'Native Sodium preflight RFC 8032 fixture is malformed.',
+            );
+        }
+        try {
+            $valid = sodium_crypto_sign_verify_detached($signature, $message, $publicKey);
+            $tamperedSignature = $signature;
+            $tamperedSignature[0] = chr(ord($tamperedSignature[0]) ^ 1);
+            $invalid = sodium_crypto_sign_verify_detached($tamperedSignature, $message, $publicKey);
+        } catch (\Throwable $exception) {
+            throw new NativeSodiumPreflightException(
+                'SPP-RT-CRYPTO-NATIVE-SODIUM-REQUIRED',
+                'Native Sodium preflight known-answer check failed.',
+            );
+        }
+        if ($valid !== true || $invalid !== false) {
+            throw new NativeSodiumPreflightException(
+                'SPP-RT-CRYPTO-NATIVE-SODIUM-REQUIRED',
+                'Native Sodium preflight known-answer or tampering check failed.',
+            );
+        }
     }
 }
