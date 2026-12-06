@@ -1,5 +1,9 @@
 # Draft Specification: Coordinated CONS, SYMB, FUNC, and CODE Sections
 
+**Status:** Historical proposal. The canonical normative document is
+`docs/specs/SPEC-SERIALIZED-CODE.md`. Binary layouts there are recommendations
+until approved by the maintainer.
+
 **Status:** `RECOMMENDED_FOR_APPROVAL`; draft, not approved and not normative
 
 **Scope:** R-09 serialized bytecode and the coordinated Profile 1.0 section

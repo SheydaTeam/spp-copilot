@@ -1,5 +1,9 @@
 # Proposal: R-08 Bytecode Resource Limits and Top-Level Unit Contract
 
+**Status:** Historical proposal. The canonical normative document is
+`docs/specs/SPEC-BYTECODE-RESOURCE-LIMITS.md`. Open numeric values in that
+document are not approved unless explicitly marked.
+
 **Status:** `RECOMMENDED_FOR_APPROVAL`; not approved and not normative
 
 **Scope:** R-08 static bytecode limits and shared Decoder/Verifier guarantees.
