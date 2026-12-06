@@ -1,191 +1,395 @@
-# Phase 3 R-08/R-09 Decision Package
+# Phase 3 R-08/R-09 Architecture Decision Package
 
 **Status:** `READY_FOR_MAINTAINER_REVIEW`
 
-**Scope:** Proposal and decision package only. No implementation authorization.
+**Scope:** Proposal and maintainer decision package only. No implementation
+authorization.
+
+## Revision history
+
+| Revision | Date | Status | Change |
+|---|---|---|---|
+| 1.0 | 2026-12-05 | Ready for review | Initial R-08/R-09 blocker package |
+| 1.1 | 2026-12-06 | Ready for review | Added approved D-01 through D-05 and coordinated binary-format recommendations |
+
+## Final revision hashes
+
+| Document | Revision | SHA-256 |
+|---|---|---|
+| `docs/proposals/PHASE-3-BYTECODE-RESOURCE-LIMITS-PROPOSAL.md` | 1.2 | `24462c1ab5294191faa682afdca0570d093934c230c06688dfe5c7133504b6f3` |
+| `docs/proposals/SPEC-SERIALIZED-CODE-PROPOSAL.md` | 1.2 | `0f664ec1264d5162803473d06ef48e5b1870c70155f2eaf84b2ff1062445bd13` |
+
 
 ## 1. Executive summary
 
-R-08 and R-09 are blocked by missing accepted decisions for:
+ADR-013 provides the accepted opcode profile but no serialized `CONS`, `SYMB`,
+`FUNC`, or `CODE` payload formats. This package resolves or recommends concrete
+formats and limits without modifying accepted ADRs or implementing them.
 
-- Static bytecode limits.
-- Serialized Top-Level Unit representation.
-- Serialized CODE section format.
-- Serialized CONS/SYMB/FUNC/CLAS/EXCP/IMPT responsibility.
-- Whether current optional/default parameter semantics permit non-exact call
-  arity.
+The existing implementation provides:
 
-ADR-013 defines opcode IDs, operands, stack effects, HALT top-level-only
-behavior, and a 32-bit canonical ULEB contract. It does not define a serialized
-SPB CODE format or Top-Level Unit record. That gap is not filled by this package.
+- `InstructionDecoder` and canonical ULEB decoding.
+- `OpcodeRegistry` and stack effects.
+- `BytecodeVerifier` for in-memory function bytecode.
+- `ConstantPool`, `SymbolPool`, and fixed/optional parameter descriptors.
+- `IrValidator` rejection of reference and variadic parameters.
+- Rejection of Include/Require and top-level executable statements in current
+  compatibility analysis.
 
-## 2. R-08 resource-limit summary
+The package is complete enough for maintainer review if the decisions listed
+below are approved or replaced.
 
-Existing accepted container limits are:
+## 2. Already approved decisions
 
-- Package: 256 MiB.
-- Individual section: 128 MiB.
-- Section count: 32.
-- Directory: 1 KiB.
-- META: 4,096 bytes.
-- CBM: 65,536 bytes.
-- SIGN: 82 bytes.
-- Canonical transcript maximum: 2,123 bytes.
+These decisions are `MAINTAINER_APPROVED` and are not reopened:
 
-Existing accepted static bytecode contracts include 32-bit canonical ULEB
-operands and instruction boundaries. There is no accepted numeric limit for
-CODE bytes, instructions, functions, constants, symbols, locals, static stack,
-call arguments, or verifier work.
+1. **Multiple Top-Level Units:** one PHP source file maps to one Unit and a
+   package may contain multiple Units.
+2. **Local Slot/Scope:** Unit and Function Slot indexes bind to variable cells
+   in an active Scope; Slots are not Runtime storage.
+3. **Optional parameters:** required parameters precede trailing constant
+   defaults; variadic/reference/named/unpacked arguments are unsupported.
+4. **Coordinated formats:** CONS, SYMB, FUNC, and CODE are designed together.
+5. **CODE size:** complete serialized CODE section maximum is 16 MiB.
 
-The resource proposal recommends concrete defaults but marks each new numeric
-value for maintainer approval:
+Call arity is normative:
 
-- CODE 16 MiB.
-- Function code 1 MiB.
-- 1,000,000 instructions/package.
-- 262,144 instructions/function.
-- 65,536 constants/symbols.
-- 4,096 functions.
-- 4,096 locals/function.
-- 1,024 static stack values.
-- 1,024 call arguments.
-- 262,144 branch targets/package.
+`minimum_required_arity <= argc <= total_parameter_count`
 
-These are not approved limits.
+## 3. Recommended decisions requiring approval
 
-## 3. R-08 Top-Level Unit summary
+### A. Unit identity and entry point
 
-ADR-013 is clear that `HALT` is permitted only at a top-level-unit boundary
-and rejected inside function code. It does not say:
+**Recommendation:** use a unique contiguous `u32` Unit ID, a 16-byte source
+identity digest, and an entry flag in the CODE Unit record.
 
-- whether one or multiple top-level units exist;
-- what binary fields represent a unit;
-- how unit code ranges are stored;
-- how entry point is selected;
-- whether top-level code may call functions;
-- whether top-level code may be empty;
-- whether RETURN is valid in top-level code.
+**Rationale:** separates package Unit inventory from entry status and avoids
+using Unit order as execution order.
 
-The proposal recommends exactly one unit, ID 0, in the serialized CODE section.
-This recommendation requires explicit approval.
+**Alternatives:**
 
-## 4. R-09 serialized CODE summary
+- Exactly one entry Unit: simpler but rejects approved multi-entry loading use
+  cases.
+- Entry metadata in META: avoids CODE ownership but duplicates source identity
+  and Unit cross-references.
+- Entry selection as external loader policy only: leaves package loader semantics
+  unspecified.
 
-The proposal draft defines a 32-byte CODE header, 24-byte unit record,
-24-byte function record, and inline instruction bytes. This is draft format,
-not accepted format.
+**Normative proposal:**
 
-It preserves:
+- Unit records are canonical in Unit ID order.
+- Unit IDs are unique and contiguous.
+- One or more Units may set entry flag 1.
+- Source identity is the first 16 bytes of the documented source-unit digest.
+- Unit order does not establish execution order.
+- Direct entry uses the active Global/Request Scope.
+- Include/Require execution is deferred and not implemented.
 
-- SPB header and directory.
-- `CONS`.
-- SIGN format and ADR-002 transcript.
-- Opcode IDs/operands from ADR-013.
-- Native-Sodium verification order.
-- No encryption/VM/custom crypto.
+**Required tests:** duplicate Unit ID/source identity, no entry Unit, multiple
+entry Units, direct entry, Unit order independence.
 
-The exact serialized payload encodings for `CONS`, `SYMB`, `FUNC`, `CLAS`,
-`EXCP`, `IMPT`, and `SMAP` remain unresolved. They must be approved before
-cross-section references are considered complete.
+**Status:** `RECOMMENDS_MAINTAINER_APPROVAL`.
 
-## 5. Shared Decoder/Verifier architecture
+### B. PHP variable Scope
 
-One source of truth should own:
+**Recommendation:** support Top-Level and Function ordinary variables only.
 
-- `InstructionDecoder`: opcode lookup and canonical operand decoding.
-- `OpcodeRegistry`/`OpcodeDefinition`: IDs, operand types, control flow, stack
-  effects.
-- `BytecodeVerifier`: boundaries, operands, indexes, references, control flow,
-  static stack, and resource bounds.
+Supported:
 
-Compiler-generated bytecode and serialized CODE consume the same definitions.
-A future Runtime may bundle or reproduce an immutable build of this source,
-without Composer and without a duplicate opcode interpretation.
+- Top-Level variable read/write through Unit slots.
+- Function-local variable read/write through Function slots.
+- Shared binding of identical variable names when Units execute in one Scope.
+- Request isolation.
 
-## 6. Required validation pipeline
+Rejected:
 
-1. Resolve/read bounded SPB bytes.
-2. Structural container/META/section parsing.
-3. Native-Sodium preflight.
-4. Detached package signature verification.
-5. Serialized CODE decoder and static verifier.
-6. Execution context initialization.
-7. Instruction execution.
+- `global`, `$GLOBALS`, superglobals.
+- Static local variables.
+- Dynamic variable names.
+- `get_defined_vars()`, `extract()`, `compact()`.
+- Include/Require.
 
-Structural parsing may expose bounded raw CODE bytes. It must not decode
-semantics or produce execution context before signature success.
+**Alternatives:** implement broader Scope behavior now would require additional
+opcode and environment contracts and would be outside Profile 1.0.
 
-## 7. Dependency and implementation order
+**Normative proposal:** SYMB category 2 owns canonical variable identity.
+Unit/FUNC slot tables map owner-local indexes to those identities. Runtime
+Scope storage is future execution-context implementation, not a second Slot
+storage system.
+
+**Required tests:** two Unit slots sharing one variable, separate request
+Scopes, function activation isolation, unsupported feature rejection.
+
+**Status:** `RECOMMENDS_MAINTAINER_APPROVAL`.
+
+### C. Include/Require
+
+**Recommendation:** reject Include/Require in Profile 1.0.
+
+Evidence:
+
+- ADR-013 has no include opcode.
+- CompatibilityAnalyzer rejects Include/Require as `php.eval`.
+- No Unit resolution or initialization contract exists.
+- Existing source compiler only accepts local source compilation.
+
+**Alternatives:**
+
+- Add a static include opcode and package Unit mapping: requires ADR amendment
+  and Package resolver semantics.
+- Resolve source paths at Runtime: prohibited by package-provided arbitrary
+  path and deterministic package-boundary requirements.
+- Interpret include dynamically: no approved contract and too broad for
+  Profile 1.0.
+
+**Normative proposal:** static/dynamic include/require, once variants,
+circular inclusion, missing Unit, included return values, and initialization
+state remain unsupported and rejected.
+
+**Status:** `NOT_SUPPORTED_IN_PROFILE_1_0`.
+
+### D. Top-Level terminal semantics
+
+**Recommendation:** allow empty Units, allow fallthrough, permit terminal HALT
+but do not require it, and reject Top-Level RETURN.
+
+**Rationale:** preserves ADR-013's HALT rule and avoids assigning PHP return
+semantics to top-level source.
+
+**Alternatives:**
+
+- HALT mandatory: simpler terminal rule but incompatible with ordinary source
+  that can fall through.
+- Top-Level RETURN value: requires a return-value/entry-result contract.
+- No HALT: would preserve ADR-013 but remove a tested explicit terminal Unit
+  behavior.
+
+**Normative proposal:**
+
+- Unit starts empty stack height.
+- Fallthrough end is valid.
+- HALT is terminal and legal only in Unit streams.
+- HALT after other instructions is terminal; trailing instructions reject.
+- RETURN is rejected in Profile 1.0 Units.
+- THROW behavior in a Unit requires an approved exception-region profile and
+  is rejected.
+- Top-Level FUNCTION_CALL is allowed if statically resolved.
+- Branch targets remain inside the Unit.
+- All instruction streams reject unreachable code.
+
+**Status:** `RECOMMENDS_MAINTAINER_APPROVAL`.
+
+### E. Optional parameters and call arity
+
+**Recommendation:** implement the approved range exactly and preserve one
+canonical owner:
+
+- required count and total count in FUNC;
+- default CONS indexes in FUNC parameter records;
+- call argc in FUNCTION_CALL;
+- validation in Compiler and shared BytecodeVerifier.
+
+**Normative proposal:**
+
+- Required parameters precede optional parameters.
+- Optional default is only scalar/null CONS.
+- `minimumRequiredArity <= argc <= parameterCount`.
+- Missing optional arguments receive descriptor defaults.
+- Missing required argument, too many arguments, variadic, reference,
+  named, and unpacked arguments reject.
+- METHOD_CALL does not inherit this contract.
+
+**Status:** approved rule; binary owner/layout is `RECOMMENDS_APPROVAL`.
+
+### F. Static resource limits
+
+The resource proposal recommends:
+
+| Limit | Recommended value |
+|---|---:|
+| CODE section | 16 MiB approved |
+| Unit count | 4,096 |
+| Function count | 4,096 |
+| Unit slots | 4,096 per Unit; 262,144 aggregate |
+| Function slots | 4,096 per Function; 262,144 aggregate |
+| Parameters | 256 per Function; 65,536 aggregate |
+| Constants | 65,536; 16 MiB aggregate |
+| Symbols | 65,536; 8 MiB aggregate |
+| Instructions per Unit/Function | 262,144 |
+| Instructions per package | 1,000,000 |
+| Static stack depth | 1,024 |
+| Call argument count | 1,024 |
+| Branch targets/package | 262,144 |
+| Unique verifier states | 4,194,304 |
+| Worklist insertions | 8,388,608 |
+| Worklist processing steps | 8,388,608 |
+
+No benchmark evidence currently justifies these values. They are concrete
+budget recommendations and require benchmark/machine-review evidence before
+adoption.
+
+**Alternatives:** lower limits reduce memory and compile cost but increase
+compatibility risk; higher limits increase work/DoS exposure. Container hard
+limits remain unchanged in either case.
+
+**Status:** `RECOMMENDS_MAINTAINER_APPROVAL`.
+
+### G. Binary layout
+
+The companion serialized-CODE proposal recommends exact layouts:
+
+- CONS: 32-byte header; 8-byte record prefix; scalar/null payload types.
+- SYMB: 32-byte header; variable-width records; function/variable/source categories.
+- FUNC: 32-byte header; 40-byte descriptors; 8-byte parameter records;
+  4-byte Local Slot records.
+- CODE: 32-byte header; 48-byte Unit records; 32-byte Function stream records;
+  8-byte Unit Slot records; no instruction padding.
+
+The layouts agree on:
+
+- zero-based u32 indexes;
+- u32/64-bit big-endian offsets;
+- canonical ULEB32 operands;
+- one canonical owner for Function metadata;
+- one canonical owner for code ranges;
+- two-pass bounded reference resolution.
+
+**Alternatives:**
+
+- Reuse existing in-memory object serialization: rejected due to PHP types,
+  unstable representation, and no byte-exact canonical encoding.
+- JSON: rejected due to duplicate-key, number, and locale ambiguity.
+- Variable-width TLVs: rejected for this initial profile because fixed records
+  simplify bounded parsing and deterministic offsets.
+
+**Status:** `RECOMMENDS_MAINTAINER_APPROVAL`.
+
+## 4. Source of truth matrix
+
+| Field | Canonical owner |
+|---|---|
+| Constant value/type | CONS |
+| Variable/function/source identity | SYMB |
+| Function parameter metadata | FUNC |
+| Function default constants | FUNC + CONS index |
+| Function Local Slot layout | FUNC |
+| Unit Local Slot layout | CODE |
+| Unit source identity | CODE |
+| Entry designation | CODE Unit flags |
+| Function code stream range | CODE |
+| Instruction bytes | CODE |
+| Stack effects/opcodes/operands | ADR-013 and shared registry |
+
+No accepted field is duplicated as an independent value. CODE references FUNC
+descriptors by function stream index, and FUNC references CODE by
+`codeStreamIndex`.
+
+## 5. Unsupported sections and opcodes
+
+| Item | Classification | Profile behavior |
+|---|---|---|
+| METHOD_CALL | Unsupported in Profile 1.0 | Reject serialized instruction |
+| CLAS | Rejected | Reject present section |
+| EXCP | Rejected | Reject present section |
+| IMPT | Rejected | Reject present section |
+| SMAP | Deferred | Format unapproved; require an explicit future decision |
+| Include/Require | Unsupported | Reject at Compiler boundary |
+| Arrays/objects/native calls/closures | Not implemented | Existing opcode profile rejects them |
+
+No candidate opcode ID is made normative.
+
+## 6. Validation pipeline
+
+The implementation sequence must be:
+
+1. Parse and bound SPB input.
+2. Parse structural container and section directories.
+3. Complete Native-Sodium preflight.
+4. Verify the detached package signature.
+5. Parse/validate serialized CONS/SYMB/FUNC/CODE.
+6. Decode and statically verify instructions.
+7. Initialize execution context only after success.
+
+Structural parsing may expose raw CODE bytes before signature verification.
+It must not decode instructions or initialize execution context.
+
+## 7. Implementation dependency order
 
 After maintainer approval:
 
-1. Approve R-08 numeric static limits.
-2. Approve Top-Level Unit representation and arity/default behavior.
-3. Approve serialized CODE format and cross-section payload decisions.
-4. Implement shared Decoder/Verifier changes and R-08 tests.
-5. Implement CODE serialization and cross-section serialization.
-6. Implement structural serialized-CODE parsing.
-7. Implement signed-package malformed-CODE end-to-end tests.
-8. Run R-11 matrix.
-9. Request R-12 final acceptance audit.
+1. Freeze these format decisions.
+2. Approve or revise static limits.
+3. Approve entry-point/Top-Level Unit semantics.
+4. Approve Include/Require rejection or a separate include ADR/opcode profile.
+5. Approve CONS.
+6. Approve SYMB.
+7. Approve FUNC.
+8. Approve CODE and cross-section relationships.
+9. Complete the shared canonical Decoder/Verifier.
+10. Implement serializers and parsers.
+11. Add post-signature serialized-CODE validation.
+12. Re-run R-01 through R-07 and R-10.
+13. Complete R-11 matrix and absence evidence.
+14. Request R-12.
 
-Existing R-01 through R-07 and R-10 work require regression runs after
-serializer/verifier changes. R-08 can proceed independently only for approved
-aspects; R-09 depends on R-02, R-06, and R-08.
+The four primary binary formats can be reviewed independently only if they
+still remain coupled in final cross-reference approval.
 
-## 8. Required maintainer decisions
+## 8. Required approval questions
 
-1. Approve or replace every proposed static numeric limit.
-2. Approve optional/default parameter call arity, or require fixed exact arity.
-3. Approve exactly one Top-Level Unit or a different unit model.
-4. Approve Top-Level Unit entry point, HALT, RETURN, calls, and empty-unit behavior.
-5. Approve the serialized CODE header, unit/function record layout, and
-   code-offset model.
-6. Approve serialized `CONS`, `SYMB`, `FUNC`, and cross-section reference payloads.
-7. Approve whether unknown binary CODE records/flags are permitted.
-8. Approve the future Runtime delivery mechanism for the shared implementation.
+Maintainer approval is specifically requested for:
 
-## 9. Remaining risks
+1. Entry Unit and source identity model.
+2. Top-Level fallthrough, empty Unit, HALT, and RETURN policy.
+3. Scope and unsupported PHP feature boundary.
+4. Include/Require rejection in Profile 1.0.
+5. Exact CONS/SYMB/FUNC/CODE layouts.
+6. Cross-section index widths and table offsets.
+7. Numeric static limits.
+8. Unsupported/reserved section behavior.
+9. Whether any new ADR or opcode amendment is required.
 
-- Arbitrary values in resource proposals are not accepted until decision.
-- A new serialized CODE format may interact with ADR-002 transcript binding.
-- A separate Runtime decoder could drift if source-sharing is not enforced.
-- Multi-unit support could add ambiguity.
-- Default parameters can change function arity rules if not explicitly frozen.
-- Class/method/exception/native-import serialization remains deferred.
-- No numeric runtime execution limits are proposed in this package.
+Decisions already approved are not among these questions.
 
-## 10. Conflict and gap findings
+## 9. Specification boundaries
 
-### Specification conflict
+- No accepted ADR is changed.
+- No PHP source or test implementation is included.
+- No signature provider, Trust Ring, custom key validator, encryption, license,
+  VM, or Runtime implementation is added.
+- No candidate include opcode or candidate METHOD_CALL implementation is
+  normative.
+- Any method-call executable profile or Include/Require profile requires a
+  separate approved ADR.
 
-ADR-001 and `BYTECODE-SPEC.md` use `CONST` prose, while the directory field is
-exactly four bytes and the accepted container resolution uses canonical `CONS`.
-This task does not change it.
+## 10. Required fixture matrix
 
-### Missing specifications
+Proposal fixtures include:
 
-- Serialized CODE format.
-- Top-Level Unit record and unit entry.
-- Serialized `CONS`, `SYMB`, `FUNC`, `CLAS`, `EXCP`, `IMPT`, `SMAP`.
-- Static numeric limits.
-- Runtime execution limits.
-- Optional/default parameter call arity is only partially represented.
+1. One empty/HALT Unit.
+2. Multiple Units.
+3. Units with Functions.
+4. Shared constants.
+5. Required parameters.
+6. Trailing optional parameters.
+7. Omitted/missing/too-many arguments.
+8. Variadic/reference/named/unpacked rejection.
+9. Unit and Function slots.
+10. Duplicate Unit/Function identities.
+11. Overlapping ranges.
+12. Top-Level HALT and Function HALT rejection.
+13. Invalid slot/constant/symbol/function references.
+14. Invalid branch target, truncated ULEB, noncanonical ULEB, unknown opcode,
+    and trailing bytes.
+15. Exactly 16 MiB CODE and 16 MiB plus one byte.
+16. Aggregate resource-boundary valid and overflow cases.
 
-## 11. R-08/R-09 resumption acceptance conditions
+All fixture bytes and counts require independently checked reproduction before
+acceptance. This package does not create actual fixtures.
 
-R-08 may resume after:
+## 11. Stop status
 
-- static limits are approved;
-- top-level-unit and call-arity rules are approved;
-- canonical verifier scope is accepted.
+**Final status:** `READY_FOR_MAINTAINER_REVIEW`
 
-R-09 may resume after R-02, R-06, R-08 and serialized CODE format approval.
-It must not begin before package signature verification is complete.
-
-No implementation is authorized until explicit maintainer approval of this
-decision package or its revised successor.
-
-## Final Status
-
-`READY_FOR_MAINTAINER_REVIEW`
+No implementation, accepted ADR change, or Phase 4 work is authorized by this
+decision package.

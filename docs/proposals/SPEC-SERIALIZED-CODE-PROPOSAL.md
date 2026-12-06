@@ -1,496 +1,525 @@
-# Draft Specification: Serialized CODE Section
+# Draft Specification: Coordinated CONS, SYMB, FUNC, and CODE Sections
 
-**Status:** Proposal for maintainer review; not approved and not normative
+**Status:** `RECOMMENDED_FOR_APPROVAL`; draft, not approved and not normative
 
-**Scope:** R-09 serialized CODE representation and verification. It does not
-authorize implementation, Runtime execution, encryption, or Phase 4.
+**Scope:** R-09 serialized bytecode and the coordinated Profile 1.0 section
+formats. It does not authorize implementation, Runtime execution,
+encryption, or Phase 4.
 
 ## Revision history
 
-| Revision | Status | Change |
-|---|---|---|
-| 1.0 | Draft | Initial serialized CODE payload proposal. |
-| 1.1 | Draft | Added Unit/Function Local Slot descriptors, canonical SYMB variable identity references, Runtime Scope distinction, and exact revised record widths. |
+| Revision | Date | Status | Change |
+|---|---|---|---|
+| 1.0 | 2026-12-05 | Draft | Initial serialized CODE payload |
+| 1.1 | 2026-12-05 | Draft | Added Unit/Function Local Slots and Scope |
+| 1.2 | 2026-12-06 | Recommended for approval | Added coordinated CONS/SYMB/FUNC/CODE layouts, exact widths, cross-references, limits, and fixture matrix |
+
 
 ## 1. Normative compatibility
 
-This draft is compatible only in intent with:
+This proposal preserves:
 
-- ADR-001: fixed 64-byte outer header, 32-byte directory entries, no
-  compression/encryption, bounded sections.
-- ADR-002: exact signed manifest/transcript and 82-byte SIGN envelope.
-- ADR-013: Profile 1.0 opcodes, canonical ULEB, and static verifier.
-- `docs/bytecode/OPCODE-REFERENCE.md`.
-- ADR-014 META: no CODE metadata duplication.
+- ADR-001: 64-byte header, 32-byte directory entries, canonical `CONS`,
+  256 MiB package maximum, 128 MiB individual-section maximum.
+- ADR-002: exact detached-signature transcript and 82-byte SIGN envelope.
+- ADR-013: opcode IDs, operands, stack effects, HALT top-level rule.
+- ADR-014: META and compiler build identity.
+- Native-Sodium-only verification and no Trust Ring integration.
+- Encryption-disabled and no-VM implementation boundaries.
 
-The following bytes remain unchanged:
+No byte or field in this proposal changes an accepted ADR.
 
-- Outer magic `SPBPKG01`.
-- Header major/minor `1/0`.
-- Header size `64`.
-- Directory entry size `32`.
-- Constant section identifier `CONS`.
-- SIGN payload size `82`.
-- Signing domain separator and transcript rules.
+## 2. Common encoding rules
 
-No accepted format change is proposed for the outer container or SIGN.
+- All integer fields are unsigned big-endian unless explicitly marked.
+- Signed integer constants use 64-bit two's-complement big-endian encoding.
+- Integers are bounded before conversion or allocation.
+- Index base is zero.
+- All records use no implicit alignment padding.
+- Reserved fields are zero and unsupported flags are rejected.
+- Empty variable-length tables are allowed only where the count field is zero.
+- Duplicate canonical identities are rejected.
+- Trailing bytes are rejected.
+- All section lengths must remain within the 128 MiB container hard bound.
+- Semantic CODE validation starts only after successful package signature
+  verification.
 
-## 2. Section responsibilities
+## 3. CONS section
 
-This proposed draft assigns responsibilities as follows:
+### Header
 
-| Section | Proposed responsibility | Existing approved evidence |
-|---|---|---|
-| `META` | Product/package/profile/runtime/PHP/compiler identity | ADR-014 |
-| `CONS` | Serialized constant-pool entries | Existing `ConstantPool`, but exact SPB payload encoding is unresolved |
-| `SYMB` | Serialized canonical symbol names and IDs, including variable identities | Existing `SymbolPool`, but exact SPB payload encoding is unresolved |
-| `CLAS` | Class/method/property descriptors, if approved | ADR-013 defers executable class semantics |
-| `FUNC` | Function descriptors, parameter/default metadata, Function Local Slot layout, local count, code-range association | ADR-013 function descriptor profile |
-| `CODE` | Top-Level Unit descriptor, Unit Local Slot layout, and Function instruction byte streams | New proposed format; no approved serialization currently exists |
-| `EXCP` | Exception-region metadata; no approved profile exists | Reserved until approved |
-| `IMPT` | Native import descriptors; no approved Profile 1.0 opcode exists | Reserved until approved |
-| `SMAP` | Optional source mapping | Optional; exact serialization not defined |
-| `SIGN` | 82-byte detached-signature envelope | ADR-002 |
+Magic: `SPPCONS1` (8 bytes).
 
-No data may be duplicated without a cross-section reference. The exact payload
-encoding of `CONS`, `SYMB`, `FUNC`, `CLAS`, `EXCP`, `IMPT`, and `SMAP` remains
-unresolved outside this draft and requires separate maintainer decisions or
-approved serialization proposals.
+| Offset | Width | Field |
+|---:|---:|---|
+| 0 | 8 | Magic |
+| 8 | 2 | Major, must equal `1` |
+| 10 | 2 | Minor, must equal `0` |
+| 12 | 4 | Header size, must equal `32` |
+| 16 | 4 | Constant record count |
+| 20 | 4 | Record/table payload bytes after the 32-byte header |
+| 24 | 8 | Reserved, all zero |
 
-### Canonical SYMB variable identity proposal
+Header size: 32 bytes.
 
-For local Slot references, SYMB must provide one canonical entry for each PHP
-variable identity. The proposed logical record is:
+### Record format
 
-- Symbol index: `u32be`, unique within SYMB.
-- Symbol kind: `u32be`, with variable identity kind proposed as `1`.
-- Canonical name length: `u32be`.
-- Canonical PHP variable name, including the leading `$`.
-- Reserved/flags: `u32be(0)`.
+Each record has an 8-byte prefix followed by its payload:
 
-The exact PHP variable-name byte encoding and final SYMB payload layout remain
-subject to maintainer approval. The invariant is not optional: every
-Unit/Function Slot points to exactly one variable symbol index, and duplicate
-symbol indexes or duplicate canonical variable names must reject. Slot indexes
-do not replace variable identities.
+| Offset | Width | Field |
+|---:|---:|---|
+| 0 | 1 | Constant type |
+| 1 | 1 | Reserved |
+| 2 | 2 | Reserved |
+| 4 | 4 | Payload length |
 
-## 3. CODE payload header
+The constant type values are:
 
-Proposed format version: `1.0`.
+| Type ID | Value |
+|---:|---|
+| 0 | null |
+| 1 | bool |
+| 2 | signed int64 |
+| 3 | float64 |
+| 4 | UTF-8 string |
 
-All fields are unsigned big-endian.
+Payload encoding:
 
-| Offset | Width | Name | Proposed value/range | Validation |
-|---:|---:|---|---|---|
-| 0 | 8 | Magic | ASCII `SPBCODE1` | Exactly equal |
-| 8 | 2 | Major | `1` | Unsupported majors rejected |
-| 10 | 2 | Minor | `0` in initial format | Unknown minor compatibility per approved version decision |
-| 12 | 4 | Header size | `32` | Exactly 32 |
-| 16 | 4 | Top-Level Unit count | `1` for MVP | Exactly one until approved otherwise |
-| 20 | 4 | Function record count | `0..4096` | Must match FUNC section descriptors |
-| 24 | 4 | Code byte length | Exact total bytes in instruction stream area | In-bounds; <= approved CODE limit |
-| 28 | 4 | Reserved | `0` | Exactly zero |
+- null: zero bytes.
+- bool: exactly one byte, only `0` or `1`.
+- int64: exactly eight bytes, signed two's-complement big-endian.
+- float64: exactly eight bytes, IEEE 754 binary64 big-endian.
+- string: exact UTF-8 bytes, no NUL termination, with no normalization claim.
 
-The header is 32 bytes.
+Proposed limits:
 
-Header position and record positions are relative to the start of the CODE
-section. No compression or encryption is permitted.
+- Maximum constant count: 65,536.
+- Maximum aggregate payload bytes: 16 MiB.
+- Maximum individual string: 1 MiB.
+- Null/bool/int/float payload lengths are exact.
 
-## 4. Top-Level Unit record
+Duplicate behavior:
 
-Record size: 32 bytes.
+- The Compiler may intern duplicate values but the serialized pool must contain
+  exactly one canonical record per value.
+- First-seen record index is the canonical index.
+- A second identical record is rejected rather than merged by the reader.
+- NaN and IEEE negative-zero float encodings are not canonical and reject.
+- Canonical float string representation is one binary64 big-endian value.
+- No array/object/resource/closure constant type is supported.
 
-It follows the 32-byte header.
+## 4. SYMB section
 
-| Offset in record | Width | Name | Proposed value/range | Validation |
-|---:|---:|---|---|---|
-| 0 | 4 | Unit ID | `0` | Exactly zero in MVP |
-| 4 | 4 | Flags | `0` | Unsupported bits reject |
-| 8 | 8 | Code offset | Absolute within CODE section | >= table end and <= section size |
-| 16 | 4 | Code length | `1..approved function/unit limit` | Nonzero and in-bounds |
-| 20 | 4 | Unit Slot count | `0..approved local-slot limit` | Count of entries in the Unit Slot table |
-| 24 | 4 | Unit Slot table offset | Absolute within CODE section | 8-byte aligned if required; in-bounds |
-| 28 | 4 | Reserved | `0` | Exactly zero |
+### Header
 
-Exactly one unit record is present.
+Magic: `SPPSYMB1` (8 bytes).
 
-The unit code stream starts empty stack height. `HALT` is legal only as the
-terminal unit instruction. `RETURN` legality remains for maintainer
-specification; this draft proposes that `RETURN` is not legal in the
-Top-Level Unit until a separate approved rule exists.
+| Offset | Width | Field |
+|---:|---:|---|
+| 0 | 8 | Magic |
+| 8 | 2 | Major, must equal `1` |
+| 10 | 2 | Minor, must equal `0` |
+| 12 | 4 | Header size, must equal `32` |
+| 16 | 4 | Symbol count |
+| 20 | 4 | Symbol payload bytes after header |
+| 24 | 8 | Reserved |
 
-The Unit Slot table follows the Unit record and precedes instruction/function
-tables. It contains `Unit Slot count` records. Unit Slot indexes are implicit
-record ordinals, starting at zero. No separate runtime storage index is stored.
+Header size: 32 bytes.
 
-## 5. Function code record
+### Record format
 
-Record size: 32 bytes.
+Each record is:
 
-Function records follow the unit record and precede instruction bytes.
+| Offset | Width | Field |
+|---:|---:|---|
+| 0 | 4 | Symbol index |
+| 4 | 2 | Symbol category |
+| 6 | 2 | Name length |
+| 8 | name length | Canonical name bytes |
 
-| Offset in record | Width | Name | Proposed value/range | Validation |
-|---:|---|---|---|---|
-| 0 | 4 | Function index | `0..functionCount-1` | Unique; matches descriptor position |
-| 4 | 4 | Symbol index | U32 index | Must exist in SYMB/FUNC descriptor |
-| 8 | 8 | Code offset | Absolute within CODE section | >= table end, in-bounds |
-| 16 | 4 | Code length | `1..approved function-code limit` | Nonzero, no overlap |
-| 20 | 4 | Function Slot count | `0..approved local-slot limit` | Count of entries in the Function Slot table |
-| 24 | 4 | Function Slot table offset | Absolute within CODE section | 8-byte aligned if required; in-bounds |
-| 28 | 4 | Flags | `0` | Unsupported bits reject |
+The Profile 1.0 categories are:
 
-The function code stream starts empty stack height. `HALT` is invalid in every
-function code stream. `RETURN` follows the approved function terminal semantics.
+| Category ID | Identity |
+|---:|---|
+| 1 | PHP function or static function-call target |
+| 2 | PHP variable identity, including leading `$` |
+| 3 | Source file identity only, not a PHP executable symbol |
 
-Duplicate function indexes or symbol indexes are rejected.
+Profile 1.0 rejects method, class, property, namespace, and dynamic-name
+categories.
 
-## 5A. Local Slot table records
+Name rules:
 
-Each Unit and Function owns a separate ordered Local Slot table.
+- Function names: 1-255 UTF-8 bytes, no leading slash, no whitespace, no
+  dynamic callable syntax. Fully qualified canonical names are required.
+- Variable names: exactly one leading `$`, 1-254 additional bytes, no `{`,
+  `}`, `[`, `]`, or whitespace.
+- Source identity names are exact canonical package-relative source paths,
+  slash-separated, 1-255 UTF-8 bytes, no absolute path or `.`/`..` component.
+- Symbol indexes are contiguous from zero.
+- Symbol records are ordered by symbol index.
+- Function duplicate identity uses exact ASCII case-insensitive comparison for
+  ASCII letters and exact comparison for non-ASCII bytes.
+- Variable duplicate identity uses exact bytes, including case.
+- Source identity duplicate comparison uses exact canonical path bytes.
 
-Each table record is exactly 8 bytes:
+The proposed limits are 65,536 symbols, 255 bytes per name, and 8 MiB aggregate
+symbol bytes.
 
-| Offset | Width | Name | Proposed value/range | Validation |
-|---:|---:|---|---|---|
-| 0 | 4 | Canonical variable symbol index | U32 | Must refer to a variable identity in SYMB |
-| 4 | 4 | Flags/reserved | `0` | Unsupported bits reject |
+## 5. FUNC section
 
-The Local Slot index is the table record ordinal:
+FUNC is present only when one or more functions exist.
 
-```text
-slot_index = 0, 1, 2, ..., slot_count - 1
-```
+### Header
 
-No Slot record stores a Runtime value or independent variable name. It stores
-only the canonical variable symbol reference and reserved flags.
+Magic: `SPPFUNC1` (8 bytes).
+
+| Offset | Width | Field |
+|---:|---:|---|
+| 0 | 8 | Magic |
+| 8 | 2 | Major, must equal `1` |
+| 10 | 2 | Minor, must equal `0` |
+| 12 | 4 | Header size, must equal `32` |
+| 16 | 4 | Function descriptor count |
+| 20 | 4 | Parameter table offset |
+| 24 | 4 | Local Slot table offset |
+| 28 | 4 | Reserved |
+
+Header size: 32 bytes.
+
+### Function descriptor
+
+Each descriptor is exactly 40 bytes:
+
+| Offset | Width | Field |
+|---:|---:|---|
+| 0 | 4 | Function index |
+| 4 | 4 | SYMB function symbol index |
+| 8 | 4 | Parameter table index, base zero |
+| 12 | 2 | Parameter count |
+| 14 | 2 | Required parameter count |
+| 16 | 4 | Function Local Slot table index |
+| 20 | 4 | Function Local Slot count |
+| 24 | 4 | CODE function stream index |
+| 28 | 4 | Flags |
+| 32 | 8 | Reserved |
+
+All descriptor indexes and counts are contiguous and unique.
+
+Flags:
+
+- Bit 0: weak/strict source module mode already carried by call instructions.
+- All other bits reserved and must be zero.
+
+The descriptor reserves no type metadata. Parameter type metadata is not
+executable in Profile 1.0 and must not be serialized as accepted semantics.
+
+The 4-byte `parameter table index` is the ordinal of the first 8-byte
+parameter record in the parameter table. Zero is valid. Parameter count may be
+zero. For a zero parameter count, `parameterTableIndex == 0`.
+
+The 4-byte `Local Slot table index` is the ordinal of the first 4-byte Local
+Slot record. The slot count may be zero.
+
+### Parameter table
+
+After all function descriptors, records begin at the header's
+`parameterTableOffset`. Each record is exactly 8 bytes:
+
+| Offset | Width | Field |
+|---:|---:|---|
+| 0 | 4 | SYMB variable-symbol index for parameter identity |
+| 4 | 4 | Default CONS index, or `0xffffffff` for required |
 
 Validation:
 
-- Slot indexes must be contiguous from zero.
-- Slot counts must not exceed the approved Unit/Function Local Slot limit.
-- A variable symbol index must reference a variable-kind SYMB entry.
-- Duplicate variable symbol references in one owner are rejected.
-- The same variable symbol may appear in different Unit/Function Slot tables.
-- `LOCAL_GET` and `LOCAL_SET` indexes must be below the owner Slot count.
-- Unit and Function Slot tables must not overlap code ranges or each other.
-
-SYMB must provide canonical variable identities. The exact SYMB payload remains
-part of the unresolved SYMB section format, but a variable identity record must
-include the exact PHP variable name, including case, and a stable symbol index.
-
-Example logical mapping:
-
-```text
-Unit A slot 0 -> SYMB variable "$price"
-Unit B slot 0 -> SYMB variable "$total"
-Unit B slot 1 -> SYMB variable "$price"
-```
-
-The two `$price` references resolve to the same mutable binding when Unit A
-and Unit B execute in the same active Scope. Their Unit-local indexes are
-allowed to differ.
-
-The Function Slot table follows the function record set and precedes
-instruction bytes. It contains `Function Slot count` records. Function Slot
-indexes are implicit record ordinals, starting at zero.
-
-## 6. Instruction byte layout
-
-Instruction bytes follow all unit and function records.
-
-Each instruction is:
-
-```text
-u8 opcode
-operands in ADR-013 registry order
-```
-
-No implicit alignment or padding is permitted inside code streams.
-
-- ULEB operands are canonical unsigned 32-bit LEB128.
-- Maximum ULEB encoded length is five bytes.
-- Fifth payload byte is limited to `0x0f`.
-- `u8` operands are exact enumerations.
-- Branch operands are absolute offsets in the containing code stream.
-- Branch targets must identify an instruction boundary.
-- Unknown/reserved opcodes reject.
-- Truncated instructions reject.
-- Trailing incomplete instructions reject.
-- Each code range must contain at least one instruction.
-
-## 7. Top-Level Unit and function boundaries
-
-The proposed layout represents:
-
-- Exactly one Top-Level Unit.
-- Zero or more function code streams.
-- Entry point as unit ID `0`.
-- Function code ranges disjoint from unit range and from one another.
-- Code offsets absolute within the CODE section.
-- Branch offsets relative to the containing unit/function code stream.
-
-No runtime entry point name is stored in CODE; entry identification is unit
-ID `0`.
-
-This MVP proposal does not define a Top-Level Unit for modules as a set of
-multiple units. Multiple top-level units require an explicit profile decision.
-
-### Local Slot and Runtime Scope boundaries
-
-This format makes no unit-owned Runtime variable storage:
-
-- Unit records may contain a Unit Slot table.
-- Function records may contain a Function Slot table.
-- Slot indexes are owner-local and refer to canonical variable symbols.
-- Runtime variable bindings belong to the active Scope/Environment.
-- A Unit's Slot table is bound against the active Global or inherited Scope
-  when the Unit executes.
-- A Function's Slot table is bound into that invocation's Function Scope.
-- Include/Require is unsupported by the current PHP subset and no CODE opcode
-  is proposed here for Include/Require.
-
-Direct execution uses the Global Scope for the PHP request. A different PHP
-request uses a separate Scope. Include/Require, if approved in a later profile,
-must inherit the exact active caller Scope. An included Unit must not create
-an isolated Unit-owned Scope. A function include must reuse the active
-Function Scope.
-
-The following PHP features are unresolved and must be rejected unless a
-separate approved specification defines them:
-
-- `global` declarations.
-- `$GLOBALS`.
-- Superglobals.
-- Static local variables.
-- Dynamic variable names.
-- `get_defined_vars()`.
-- `extract()`.
-- `compact()`.
+- Required parameters come before optional parameters.
+- A required record has no default and `requiredCount` counts it.
+- An optional record must reference one of the supported scalar/null CONS types.
+- Optional/default parameter tables may not reference float NaN or negative-zero.
+- Parameter count equals `requiredCount + optionalCount`.
+- A required parameter may not follow an optional parameter.
+- Parameter names are canonical variable identities.
+- Maximum 256 parameters per Function.
+- Maximum 65,536 aggregate parameter records.
 
-## 8. Section reference validation
+### Function Local Slot table
 
-### Constants
+The table starts at `localSlotTableOffset`. Each record is 4 bytes:
 
-- Index base: zero.
-- Index width: ULEB32.
-- Target: one entry in the approved serialized `CONS` payload.
-- Existing format: in-memory `ConstantPool` only.
-- Forward references: Allowed only if serialized `CONS` format defines exact
-  resolution; no such approved format currently exists.
-- Duplicate/invalid target: reject.
+| Offset | Width | Field |
+|---:|---:|---|
+| 0 | 4 | SYMB variable-symbol index |
 
-### Symbols
-
-- Index base: zero.
-- Target: exact symbol entry in `SYMB`.
-- Forward references: accepted only if descriptors are parsed first and target
-  existence is verified.
-- Duplicate or unknown symbol: reject.
+No duplicate variable symbol is permitted in one Function Slot table.
+The ordinal is the owner-local slot index used by `LOCAL_GET` and `LOCAL_SET`.
+Maximum 4,096 slots per Function and 262,144 aggregate slots.
 
-### Functions
+### Descriptor limits
 
-- Index base: zero.
-- Target: function record in CODE and matching FUNC descriptor.
-- The symbol index must match.
-- Forward references: proposed allowed, with a two-pass bound-checked parse.
-- Arity: target parameter count and call argument count must agree with the
-  approved fixed/default parameter contract.
-- Recommended proposal: fixed positional arity where required parameters
-  precede trailing default parameters. Variadic and named/unpacked arguments
-  remain unsupported.
-- Duplicate function index or symbol: reject.
-
-### Methods
-
-- Profile 1.0 has no executable method-call behavior.
-- `METHOD_CALL` currently exists as a reserved operand contract only.
-- Serialized METHOD_CALL is rejected until a method descriptor and executable
-  profile are approved.
-
-### Classes
-
-- Class descriptors are deferred.
-- No serialized property/class/index rule is proposed as executable.
-
-### Imports
-
-- `NATIVE_CALL` is not in Profile 1.0.
-- IMPT/Native imports may not be referenced by CODE in this draft.
-
-### Exception metadata
-
-- No TRY opcodes are approved.
-- EXCP references are rejected in Profile 1.0 CODE.
-
-## 9. Static limits
-
-The recommended limits from
-`docs/proposals/PHASE-3-BYTECODE-RESOURCE-LIMITS-PROPOSAL.md` apply:
-
-- CODE section 16 MiB recommended/decision required.
-- Function count 4,096.
-- Top-Level Unit count 1.
-- Instruction count 1,000,000 package/global.
-- 262,144 instructions per function.
-- 1 MiB code bytes per function.
-- Static stack depth 1,024.
-- Call argument count 1,024.
-- Constant/symbol counts 65,536.
-- Local count 4,096.
-
-The proposal marks all new values for maintainer decision. The 128 MiB
-individual section limit remains the absolute container hard bound.
-
-## 10. Signed-package validation order
+- Maximum 4,096 Function descriptors.
+- Function descriptor count equals the contiguous CODE function stream count.
+- `symbolIndex` must refer to category 1.
+- `codeStreamIndex` must refer to exactly one CODE function stream record.
+- Duplicate function index or symbol index rejects.
+- No variadic, reference, named, or unpacked parameter is represented.
 
-The serialized CODE parser must not run before:
-
-1. bounded SPB input resolution/read;
-2. bounded structural container and META/section parsing;
-3. Native-Sodium preflight;
-4. detached package-signature success.
+## 6. CODE section
 
-After signature success:
+CODE is required and owns all Unit descriptors and instruction ranges.
 
-5. decode CODE header/tables/ranges;
-6. canonical shared decoder;
-7. shared static verifier;
-8. execution context initialization only after success.
+### Header
 
-Structural parsing may expose bounded raw CODE bytes before signature
-verification. It must not decode instructions or validate opcode semantics
-before signature success.
+Magic: `SPBCODE1` (8 bytes).
 
-## 11. Golden fixtures
+| Offset | Width | Field |
+|---:|---:|---|
+| 0 | 8 | Magic |
+| 8 | 2 | Major, must equal `1` |
+| 10 | 2 | Minor, must equal `0` |
+| 12 | 4 | Header size, must equal `32` |
+| 16 | 4 | Unit record count |
+| 20 | 4 | Function stream record count |
+| 24 | 4 | Instruction stream bytes |
+| 28 | 4 | Reserved |
 
-Proposed fixtures:
+Header size: 32 bytes.
 
-1. Minimal valid Top-Level Unit:
-   `SPBCODE1`, major 1, minor 0, header 32, unit count 1, function count 0,
-   code byte length 1, unit offset 56, unit length 1, byte `14` HALT.
-2. Minimal valid function: unit plus one function record and `CONST/RETURN`.
-3. Top-Level Unit valid HALT.
-4. Function containing HALT; reject.
-5. Multiple functions.
-6. Constant/symbol/function cross-section references.
-7. Valid backward and forward branches.
-8. Invalid branch target.
-9. Truncated operand.
-10. Noncanonical ULEB.
-11. Unknown opcode.
-12. Unit/function overlap.
-13. Truncated or trailing bytes.
-14. Duplicate function index.
-15. Maximum-size boundaries.
-
-## 12. Annotated minimal Top-Level Unit fixture
-
-The proposed 57-byte payload is:
-
-```text
-53 50 42 43 4F 44 45 31   "SPBCODE1"
-00 01                     major=1
-00 00                     minor=0
-00000020                  header_size=32
-00000001                  unit_count=1
-00000000                  function_count=0
-00000001                  code_byte_length=1
-00000000                  reserved=0
-00000000                  unit_id=0
-00000000                  unit_flags=0
-0000000000000038          code_offset=56
-00000001                  code_length=1
-00000000                  reserved=0
-14                        HALT
-```
-
-Fields account for:
-
-- Header: 32 bytes.
-- Unit record: 24 bytes.
-- Code: 1 byte.
-- Total: 57 bytes.
-
-Decoded result:
-
-- Unit 0 begins at code offset 56.
-- Unit code length is 1.
-- Opcode `0x14` is HALT.
-- Stack state at entry is zero.
-- Terminal HALT has no successor.
-- No function descriptors exist.
-
-Expected verifier result: valid only after package structural and signature
-verification; HALT is legal only in this top-level context.
-
-## 12A. Local Slot and Scope examples
-
-### Example A — Two Units share a request Global Scope
-
-Unit A Slot 0 refers to SYMB variable `$price`.
-Unit B Slot 1 refers to SYMB variable `$price`, and Slot 0 refers to `$total`.
-
-If both execute in the same request Scope, the two `$price` references resolve
-to the same mutable binding even though their Slot indexes differ.
-
-### Example B — Included Unit
-
-Because Include/Require is unsupported by the current PHP subset, this example
-is non-executable in the current profile. If later approved, the included Unit
-Slot 0 for `$price` and Slot 1 for `$result` must resolve against the caller's
-active Scope and writes must be visible to the caller.
-
-### Example C — Include inside a Function
-
-If later approved, the included Unit must inherit the Function Scope. It must
-not create a Unit-owned Scope or a Global-Scope binding for ordinary locals.
-
-### Example D — Separate Function invocations
-
-Two invocation frames may both use Function Slot 0 for `$price`, but each
-Function activation binds it to a separate ordinary-local variable cell.
-
-### Example E — Same Unit in separate request scopes
-
-The Unit Slot table remains unchanged. Slot bindings are recreated against
-the current request Scope, and values must not persist across unrelated
-requests.
-
-## 13. Versioning and evolution
-
-- Major 1/minor 0 proposed.
-- Unsupported major rejects.
-- Minor compatibility requires a maintainer-approved compatibility decision.
-- No unknown records or extension flags are proposed in this MVP.
-- Reserved fields must be zero.
-- Unsupported flags reject.
-- A future format requires explicit profile/SPB compatibility approval.
-
-## 14. Proposed rejection matrix
-
-| Mutation | Required rejection layer |
-|---|---|
-| CODE section length/offset/range/overlap | Structural SPB/container parser |
-| Missing unit record or wrong unit count | CODE structural parser |
-| HALT in function code | Canonical Bytecode Verifier |
-| HALT in top-level with trailing instruction | Canonical Bytecode Verifier |
-| Unknown opcode | Canonical Bytecode Verifier |
-| Truncated/noncanonical ULEB | Canonical Decoder |
-| Invalid branch target | Canonical Verifier |
-| Invalid constant/symbol/function reference | Canonical Verifier |
-| Valid signed package, malformed CODE | Signature succeeds; verifier rejects |
-| Unsigned package or invalid signature | Reject before CODE semantic validation |
-
-## 15. Specification traceability
-
-| Rule | Authority/status | Existing implementation |
+### Unit record
+
+Each Unit record is exactly 48 bytes:
+
+| Offset | Width | Field |
+|---:|---:|---|
+| 0 | 4 | Unit ID |
+| 4 | 4 | Flags |
+| 8 | 16 | Source identity digest |
+| 24 | 8 | Code offset |
+| 32 | 4 | Code length |
+| 36 | 4 | Unit Local Slot count |
+| 40 | 4 | Unit Local Slot table offset |
+| 44 | 4 | Reserved |
+
+Flag bit 0 is designated entry. All other bits are reserved and must be zero.
+
+Source identity digest is the first 16 bytes of SHA-256 over
+`ASCII("SPP-SOURCE-UNIT-V1") || 0x00 || UTF-8 canonical package-relative source
+path`. Unit IDs are unique and contiguous from zero.
+
+At least one entry Unit is required. Unit order is canonical serialization
+order and has no runtime execution meaning.
+
+### Unit Local Slot table
+
+Each record is exactly 8 bytes:
+
+| Offset | Width | Field |
+|---:|---:|---|
+| 0 | 4 | SYMB variable-symbol index |
+| 4 | 4 | Reserved |
+
+The ordinal is the Unit-local slot index. Duplicate variable symbols in one
+Unit reject. The table may be empty. Maximum 4,096 slots per Unit and 262,144
+aggregate slots.
+
+### Function stream record
+
+Each record is exactly 32 bytes:
+
+| Offset | Width | Field |
+|---:|---:|---|
+| 0 | 4 | Function stream index |
+| 4 | 4 | FUNC function descriptor index |
+| 8 | 8 | Code offset, absolute within CODE |
+| 16 | 4 | Code length |
+| 20 | 4 | Flags |
+| 24 | 8 | Reserved |
+
+Flags must be zero in Profile 1.0.
+
+The function stream index is contiguous from zero and matches FUNC's
+`codeStreamIndex`. The function descriptor symbol and CODE stream must agree
+through FUNC/SYMB cross-reference validation.
+
+### Table and instruction layout
+
+The layout is:
+
+1. 32-byte CODE header.
+2. Unit records.
+3. Function stream records.
+4. Unit Local Slot tables.
+5. Function instruction streams.
+
+The exact Unit and Function code ranges are absolute offsets from the start of
+CODE. Tables and code ranges must not overlap. No padding is permitted inside
+instruction streams. Alignment padding is not permitted between tables/ranges;
+canonical layout places the next table/range immediately after the previous
+record or stream.
+
+Every code range length is bounded by 1 MiB. Instruction streams must contain
+at least one instruction unless the stream owner is an approved empty Unit.
+Function streams may not be empty. Unit streams may be empty.
+
+Maximum complete CODE section length is exactly 16 MiB. 16 MiB is accepted;
+16 MiB plus one byte rejects.
+
+### Instruction layout
+
+Each instruction is the opcode byte followed by operands in ADR-013 order:
+
+- ULEB32 canonical maximum five bytes.
+- Fifth payload byte is at most `0x0f`.
+- `u8` operands are exact enum/flag values.
+- No alignment or implicit padding is permitted.
+- Branch operands are absolute byte offsets within the same Unit or Function
+  stream.
+- Every branch target must identify an instruction boundary.
+- Unknown opcodes, truncation, trailing bytes, and noncanonical ULEB reject.
+
+Top-Level policy is in the R-08 companion proposal:
+
+- `HALT` may terminate a Unit.
+- `HALT` is invalid in Function streams.
+- `RETURN` is invalid in a Top-Level Unit.
+- Empty Units are valid.
+- Fallthrough to the end of a Unit is valid.
+- Instructions after a terminal instruction are unreachable.
+- `METHOD_CALL` is rejected.
+
+## 7. Cross-section reference validation
+
+All references are two-pass and bounded. Two-pass parsing may determine forward
+targets, but a valid artifact is not returned until every reference resolves.
+
+| Source | Operand/reference | Destination | Validation |
+|---|---|---|---|
+| CONS | Constant record index | CONS | Index in range; type and payload canonical |
+| SYMB | Symbol index | SYMB | Index in range and category exact |
+| FUNC | Function symbol | SYMB category 1 | Exact function identity |
+| FUNC | Default constant | CONS | Scalar/null constant; not NaN/negative-zero |
+| FUNC | Parameter local identity | SYMB category 2 | Canonical variable identity |
+| FUNC | Local Slot identity | SYMB category 2 | Canonical variable identity; no duplicate |
+| CODE | Unit source identity | SYMB category 3 | Canonical source path identity |
+| CODE | Unit Local Slot identity | SYMB category 2 | Canonical variable identity |
+| CODE | `CONST` operand | CONS | In-range constant record |
+| CODE | `LOCAL_GET/LOCAL_SET` | Unit/FUNC Slot table | Local index below owner slot count |
+| CODE | `FUNCTION_CALL` symbol | FUNC/SYMB | Symbol category 1; descriptor and stream match |
+| CODE | `METHOD_CALL` | None | Rejected in Profile 1.0 |
+| CODE | Function stream association | FUNC descriptor | Exact one-to-one stream index |
+| CODE | Unit association | CODE Unit record | Unique and valid Unit ID |
+
+## 8. Unsupported executable sections
+
+Profile 1.0:
+
+- `CLAS`: `REJECTED`.
+- `EXCP`: `REJECTED`.
+- `IMPT`: `REJECTED`.
+- `SMAP`: `DEFERRED`; exact format is unapproved. A present SMAP is not
+  silently interpreted as executable or ignored as an unknown payload.
+
+`NATIVE_CALL`, class/property opcodes, array/object opcodes, closures,
+exception-region opcodes, and type-check opcodes remain unassigned or deferred.
+No new opcode is added by this proposal.
+
+## 9. Validation pipeline
+
+1. Resolve and read bounded SPB bytes.
+2. Parse the structural container and locate bounded raw sections.
+3. Complete Native-Sodium preflight.
+4. Verify the detached package signature.
+5. Parse CONS/SYMB/FUNC/CODE cross-section structure.
+6. Decode instructions with the canonical shared decoder.
+7. Run static verification, cross-reference, stack, and resource checks.
+8. Initialize execution context only after every prior stage succeeds.
+
+Raw CODE bytes may be exposed structurally before signature verification, but
+must not be decoded or semantically validated before it succeeds.
+
+## 10. Binary fixture matrix
+
+Fixtures below are proposal examples only; no executable fixture or test is
+authorized by this document.
+
+| ID | Fixture | Required result |
 |---|---|---|
-| 64-byte header/32-byte directory | ADR-001 accepted | Implemented container |
-| Unknown optional section ordering | Spec 1.1 proposed/maintainer-reviewed | Implemented container |
-| SIGN 82 bytes | ADR-002 accepted | Implemented |
-| Opcode IDs/operand types | ADR-013 accepted | OpcodeRegistry/OperandCodec |
-| HALT top-level only | ADR-013 accepted; serialized unit form unresolved | BytecodeVerifier rejects function HALT |
-| CODE format | Unresolved | No serializer |
-| Constant/Symbol/function serialized payload | Unresolved | In-memory pools/descriptors only |
-| Static limits | Unresolved | Partial no-count bounds |
-| Runtime execution limits | Phase 4 unresolved | No Runtime |
+| F-01 | One Unit, no Functions | Valid empty or HALT-only stream |
+| F-02 | Multiple Units | Valid, unique contiguous IDs, at least one entry |
+| F-03 | Multiple Units with Functions | Valid one-to-one FUNC/CODE streams |
+| F-04 | Units sharing constants | Valid duplicate values in one CONS pool, no duplicate records |
+| F-05 | Required parameter function | Valid descriptor; requiredCount=totalCount |
+| F-06 | Required plus trailing optional parameters | Valid defaults from CONS |
+| F-07 | Omitted optional argument call | Valid if argc >= required and <= total |
+| F-08 | Missing required argument call | Reject call arity |
+| F-09 | Too-many argument call | Reject call arity |
+| F-10 | Variadic/reference/named/unpacked | Reject |
+| F-11 | Unit Local Slots | Valid slot-to-SYMB-variable mapping |
+| F-12 | Function Local Slots | Valid slot-to-SYMB-variable mapping |
+| F-13 | Duplicate Unit identity | Reject |
+| F-14 | Duplicate Function identity | Reject |
+| F-15 | Overlapping code ranges | Reject |
+| F-16 | Top-Level HALT | Valid terminal |
+| F-17 | Function HALT | Reject |
+| F-18 | Invalid Local Slot index | Reject |
+| F-19 | Invalid CONS/SYMB/FUNC reference | Reject |
+| F-20 | Invalid branch target | Reject |
+| F-21 | Truncated/noncanonical ULEB | Reject |
+| F-22 | Unknown opcode | Reject |
+| F-23 | Trailing CODE bytes | Reject |
+| F-24 | CODE exactly 16 MiB | Valid only if all internal limits and ranges permit |
+| F-25 | CODE 16 MiB plus one | Reject |
+| F-26 | Every aggregate resource boundary | Valid at maximum, reject maximum plus one |
+
+### Minimal HALT-only Unit fixture
+
+The proposed CODE section layout for one empty Unit with no slots and one HALT
+is:
+
+```text
+32-byte header
+48-byte Unit record
+4-byte slot? none
+1-byte HALT
+```
+
+Expected total: 81 bytes. The 32-byte header declares:
+
+- magic `SPBCODE1`
+- major `1`
+- minor `0`
+- header size `32`
+- Unit count `1`
+- Function stream count `0`
+- instruction stream bytes `1`
+- reserved `0`
+
+The Unit record declares:
+
+- Unit ID `0`
+- entry flag `1`
+- source identity digest
+- code offset `80`
+- code length `1`
+- Local Slot count `0`
+- Local Slot table offset `80`
+- reserved `0`
+
+Final byte at offset 80 is `0x14`. No Unit or Function Slot table follows. The
+candidate fixture total is independent of source digest bytes, which must be a
+fixed 16-byte SHA-256 prefix.
+
+## 11. Maintainer decisions
+
+Approval is required for:
+
+- exact CONS float/int canonical representations;
+- exact SYMB category inventory and name normalization;
+- exact CODE source identity path model;
+- entry-flag placement and multiple entry Units;
+- Unit fallthrough and top-level HALT/empty behavior;
+- top-level RETURN rejection;
+- Include/Require rejection;
+- exact resource-limit values;
+- whether SMAP presence is accepted or rejected in Profile 1.0;
+- all binary field widths and record sizes above.
