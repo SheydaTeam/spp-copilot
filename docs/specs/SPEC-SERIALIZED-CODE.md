@@ -1,7 +1,7 @@
 # SPP Serialized CONS, SYMB, FUNC, and CODE Specification
 
 **Status:** `RECOMMENDED_FOR_APPROVAL`; draft, not accepted
-**Revision:** 1.5
+**Revision:** 1.6
 **Profile:** Profile 1.0
 
 ## 1. Scope
@@ -30,22 +30,34 @@ Signature verification is required before semantic CODE validation.
 
 ## 3. CONS
 
-The outer-container identifier is `CONST`, as specified by ADR-001. `CONS`
-in this document names the payload schema carried by that required Section.
+The canonical project/container baseline is the four-byte outer identifier
+`CONS`. This is also used by `SpbContainer`, `SpbBuilder`, signing tests, and
+package API tests.
 
-ADR-001 requires `CONST`, `SYMB`, `CODE`, and `SIGN` in every SPB 1.0
-package. ADR-001, "Section directory" heading, Section Presence list and final
-line `The container layer permits a zero-length section, but each section's
-payload schema decides whether an empty payload is valid` are the authority
-for presence; it does not define a zero-length CONS payload.
+Accepted ADR-001 currently conflicts with that baseline: ADR-001,
+"Section directory", lines 67-85, names `CONST` rather than `CONS`, while
+lines 54-65 identify the section type field as exactly four bytes. This
+document does not silently rename or reinterpret that ADR conflict.
+
+ADR-001's recognized mandatory set is stated as `META`, `CONST`, `SYMB`,
+`CODE`, and `SIGN`; duplicate IDs reject and the Section count is 5-32.
+The implementation baseline recognizes `CONS` as the required constant Section.
+Resolving whether `CONS` or `CONST` is authoritative requires an ADR correction
+or maintainer decision. Until resolved, `CONS` remains the R-09 baseline
+because the existing project format evidence is explicit, but the conflict is
+`BLOCKED_SPEC_CONFLICT`.
+
+ADR-001, "Section directory", permits zero-length outer Sections in general,
+but each payload schema decides whether empty is valid.
 
 This payload schema does not permit a zero-length CONS section: its fixed
 32-byte header remains mandatory. A zero-record pool is represented by a valid
 32-byte header with `recordCount == 0` and `recordAreaLength == 0`. Therefore:
 
-- A package must contain exactly one `CONST`/CONS Section.
+- A package must contain exactly one canonical constant-pool Section: `CONS`
+  in the project baseline, pending the ADR-001 identifier conflict.
 - Its declared and physical lengths must equal at least 32 bytes.
-- `CONST` payload length zero is invalid.
+- A zero-length outer payload is invalid for this payload schema.
 - If a CONS reference exists, the referenced index must be in the canonical
   32-byte header-defined record area; absence of a record is a reference
   rejection.
@@ -256,6 +268,8 @@ Source paths:
 - Package-relative slash-separated UTF-8.
 - Encoding is valid UTF-8; no Unicode normalization.
 - `/` is the only separator.
+- Sorting uses the exact canonical path bytes stored in the SYMB record.
+- No Unicode normalization or byte transformation is applied before sorting.
 - The path is nonempty, has no absolute prefix, no `.` or `..` component,
   no empty component, and no trailing slash.
 - Backslash bytes and control characters reject.
@@ -266,7 +280,9 @@ Source paths:
 - Reject a colon in the first path component when it would encode a drive
   specification.
 - Duplicate canonical paths reject.
-- Sorting is exact normalized UTF-8 bytes.
+- Sorting is by the exact canonical path bytes stored in the SYMB record.
+- Valid UTF-8 is required; no Unicode normalization is performed.
+- Sorting does not transform or normalize any stored byte.
 
 The declared record-area length must equal the exact bytes after the 32-byte
 header. The complete SYMB length is `32 + recordAreaLength`, with no trailing
@@ -475,6 +491,11 @@ Magic: `SPBCODE1`, exactly 8 bytes.
 The declared length must equal the exact CODE payload length. It must be at
 least 32 and at most 16 MiB. Trailing or unaccounted bytes reject.
 
+Minimum Unit count: `UNRESOLVED`. Neither ADR-001 nor ADR-013 establishes
+that every CODE payload must contain at least one Unit. A 32-byte header-only
+payload with `unitCount == 0` is therefore not declared valid or invalid
+without an explicit maintainer decision. This is separate from Entry Selection.
+
 ### Unit record
 
 Exactly 32 bytes:
@@ -568,10 +589,12 @@ stream.
 ### Section-presence invariant
 
 ADR-001 requires one outer `CODE` Section in every SPB 1.0 package. It also
-requires one outer `CONST` Section and one outer `SYMB` Section. The payload
+requires outer constant-pool and `SYMB` Sections. Because ADR-001 names
+`CONST` while project baseline evidence names `CONS`, identifier resolution
+is blocked separately. The payload
 schemas are required even for empty pools or streams:
 
-- `CONS`/`CONST`: 32-byte header, zero record count permitted.
+- `CONS`/proposed project constant Section: 32-byte header, zero record count permitted.
 - `SYMB`: 32-byte header, zero symbol count permitted.
 - `CODE`: 32-byte header and Unit inventory; the payload minimum is 32 bytes.
 - `FUNC`: absent when `functionStreamCount == 0`; present when
@@ -626,7 +649,8 @@ ADR-013, Profile 1.0 opcode table:
   and RETURN owner scope remain `UNRESOLVED`.
 - `THROW`: exact Stack Effect is `1 -> terminal`; it consumes one supported
   Throwable value. This is static stack-height validation only.
-  Runtime Throwable-type validation is separate and the approved design does
+  No static Throwable type system is introduced. Runtime Throwable-type
+  validation is separate and the approved design does
   not define a static Throwable type verifier. THROW owner scope remains
   `UNRESOLVED` where Unit-versus-Function support is not established.
 

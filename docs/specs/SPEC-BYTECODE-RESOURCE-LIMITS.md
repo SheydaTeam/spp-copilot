@@ -2,7 +2,7 @@
 
 **Status:** `RECOMMENDED_FOR_APPROVAL` for open limits; no Runtime implementation
 **Format:** SPB 1.0 bytecode profile
-**Revision:** 1.5
+**Revision:** 1.6
 
 ## 1. Scope and authority
 
@@ -59,9 +59,9 @@ because it appears here.
 | Branch target uses per package | 262,144 | Shared verifier | Count every JUMP/JUMP_IF_FALSE operand |
 | Static operand-stack depth | 1,024 values | Shared verifier | A single fixed-height integer per accepted state |
 | Unique accepted verifier states | Derived: <= I, I <= 1,000,000 | Shared verifier | No independent fixed limit |
-| Queue insertion count | Derived: == accepted states | Shared verifier | No fixed limit |
-| Successor edge attempt count | Derived: <= 2I | Shared verifier | No fixed limit |
-| Processing steps | Derived: <= accepted states | Shared verifier | Exactly one step per accepted/dequeued state |
+| Queue insertion count | `DERIVED_BOUND`: == accepted states | Shared verifier | No fixed limit |
+| Successor edge attempt count | `DERIVED_BOUND`: <= 2I | Shared verifier | No fixed limit |
+| Processing steps | `DERIVED_BOUND`: successful == accepted states | Shared verifier | Exactly one step per accepted/dequeued state |
 
 ## 4. Constant and symbol byte accounting
 
