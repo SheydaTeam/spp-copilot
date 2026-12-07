@@ -1,16 +1,16 @@
 # Phase 3 R-08/R-09 Decision Package
 
-**Status:** `BLOCKED_SPEC_CONFLICT`
+**Status:** `READY_FOR_MAINTAINER_REVIEW`
 **Scope:** Normative specification review only; no implementation authorization
-**Revision:** 3.5
+**Revision:** 3.6
 
 ## 1. Canonical manifest
 
 | Deliverable | Revision | Authority |
 |---|---|---|
 | `docs/specs/SPEC-BYTECODE-RESOURCE-LIMITS.md` | 1.6 | Canonical R-08 specification |
-| `docs/specs/SPEC-SERIALIZED-CODE.md` | 1.6 | Canonical R-09 specification |
-| `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md` | 3.5 | This decision package |
+| `docs/specs/SPEC-SERIALIZED-CODE.md` | 1.7 | Canonical R-09 specification |
+| `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md` | 3.6 | This decision package |
 
 The files in `docs/proposals/` are historical references only and must not
 be treated as authoritative.
@@ -250,19 +250,23 @@ normalization or byte transformation.
 ## 14. Section presence
 
 ADR-001, "Section directory", lines 54-85 of
-`docs/architecture/ADR/ADR-001-SPB-HEADER.md`, requires exactly one instance
-of `META`, `CONST`, `SYMB`, `CODE`, and `SIGN`. `CLAS`, `FUNC`, `EXCP`, and
+`docs/architecture/ADR/ADR-001-SPB-HEADER.md`, identifies the required
+constant-pool Section by prose as `CONST`, but the exact four-byte Directory
+Type field cannot contain that five-byte ASCII label.
+
+The read-only forensic resolution is `RESOLVED_AS_DOCUMENTATION_NAMING`.
+The canonical wire identifier is `CONS` (`43 4F 4E 53`);
+`SPPCONS1` remains the payload magic and `CONST` remains the bytecode opcode.
+ADR-001's prose should receive a later maintainer-authorized editorial amendment.
+
+Exactly one instance of `META`, `CONS`, `SYMB`, `CODE`, and `SIGN` is required.
+`CLAS`, `FUNC`, `EXCP`, and
 `IMPT` are conditional, and `SMAP` is optional. Duplicate IDs reject. The
 minimum Section count is five; maximum is 32. Unknown optional Sections are
 permitted only with flag bit 0 clear and bounded/validated bytes; unknown
 mandatory behavior rejects unknown Sections with flag bit 0 set.
 
-There is a current identifier conflict: ADR-001 and its overview use four-byte
-`CONST`, while repository container implementation and tests use canonical
-four-byte `CONS`. Both are width-valid, but the accepted authority and baseline
-name disagree. This is `BLOCKED_SPEC_CONFLICT`; no ADR change is made here.
-
-- `CONS` project baseline / `CONST` ADR text: required. A 32-byte payload header with zero records is
+- `CONS`: required. A 32-byte payload header with zero records is
   permitted by the proposed R-09 schema; a zero-length payload is not.
 - `SYMB`: required. A 32-byte payload header with zero symbols is permitted
   by the proposed R-09 schema; a zero-length payload is not.

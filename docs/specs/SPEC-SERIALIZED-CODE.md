@@ -1,7 +1,7 @@
 # SPP Serialized CONS, SYMB, FUNC, and CODE Specification
 
 **Status:** `RECOMMENDED_FOR_APPROVAL`; draft, not accepted
-**Revision:** 1.6
+**Revision:** 1.7
 **Profile:** Profile 1.0
 
 ## 1. Scope
@@ -30,22 +30,21 @@ Signature verification is required before semantic CODE validation.
 
 ## 3. CONS
 
-The canonical project/container baseline is the four-byte outer identifier
-`CONS`. This is also used by `SpbContainer`, `SpbBuilder`, signing tests, and
-package API tests.
+The canonical outer constant-pool Section identifier is the exact four-byte
+ASCII identifier `CONS` (`43 4F 4E 53`). It is distinct from:
 
-Accepted ADR-001 currently conflicts with that baseline: ADR-001,
-"Section directory", lines 67-85, names `CONST` rather than `CONS`, while
-lines 54-65 identify the section type field as exactly four bytes. This
-document does not silently rename or reinterpret that ADR conflict.
+- the payload magic `SPPCONS1`;
+- the Profile 1.0 bytecode opcode `CONST`.
 
-ADR-001's recognized mandatory set is stated as `META`, `CONST`, `SYMB`,
-`CODE`, and `SIGN`; duplicate IDs reject and the Section count is 5-32.
-The implementation baseline recognizes `CONS` as the required constant Section.
-Resolving whether `CONS` or `CONST` is authoritative requires an ADR correction
-or maintainer decision. Until resolved, `CONS` remains the R-09 baseline
-because the existing project format evidence is explicit, but the conflict is
-`BLOCKED_SPEC_CONFLICT`.
+ADR-001 uses `CONST` only as a prose label for the constant-pool Section.
+Because ADR-001 also defines a four-byte Section Type field, `CONST` cannot be
+the five-byte wire identifier. Repository container implementation and package
+fixtures use `CONS`; this forensic resolution is
+`RESOLVED_AS_DOCUMENTATION_NAMING`. The ADR-001 prose should receive a future
+maintainer-authorized editorial correction; no binary layout change is made.
+
+ADR-001's required Section set is `META`, `CONS`, `SYMB`, `CODE`, and `SIGN`.
+The 5-entry minimum and 32-entry maximum remain container rules.
 
 ADR-001, "Section directory", permits zero-length outer Sections in general,
 but each payload schema decides whether empty is valid.
@@ -54,8 +53,7 @@ This payload schema does not permit a zero-length CONS section: its fixed
 32-byte header remains mandatory. A zero-record pool is represented by a valid
 32-byte header with `recordCount == 0` and `recordAreaLength == 0`. Therefore:
 
-- A package must contain exactly one canonical constant-pool Section: `CONS`
-  in the project baseline, pending the ADR-001 identifier conflict.
+- A package must contain exactly one canonical constant-pool Section: `CONS`.
 - Its declared and physical lengths must equal at least 32 bytes.
 - A zero-length outer payload is invalid for this payload schema.
 - If a CONS reference exists, the referenced index must be in the canonical
@@ -588,13 +586,12 @@ stream.
 
 ### Section-presence invariant
 
-ADR-001 requires one outer `CODE` Section in every SPB 1.0 package. It also
-requires outer constant-pool and `SYMB` Sections. Because ADR-001 names
-`CONST` while project baseline evidence names `CONS`, identifier resolution
-is blocked separately. The payload
-schemas are required even for empty pools or streams:
+ADR-001 requires exactly one outer `META`, `CONS`, `SYMB`, `CODE`, and `SIGN`
+Section in every SPB 1.0 package. `CLAS`, `FUNC`, `EXCP`, and `IMPT` are
+conditional; `SMAP` is optional. The payload schemas are required even for
+empty pools or streams:
 
-- `CONS`/proposed project constant Section: 32-byte header, zero record count permitted.
+- `CONS`: 32-byte header, zero record count permitted.
 - `SYMB`: 32-byte header, zero symbol count permitted.
 - `CODE`: 32-byte header and Unit inventory; the payload minimum is 32 bytes.
 - `FUNC`: absent when `functionStreamCount == 0`; present when
