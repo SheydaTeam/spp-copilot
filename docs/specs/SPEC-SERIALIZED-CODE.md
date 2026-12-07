@@ -1,7 +1,7 @@
 # SPP Serialized CONS, SYMB, FUNC, and CODE Specification
 
 **Status:** `RECOMMENDED_FOR_APPROVAL`; draft, not accepted
-**Revision:** 1.2
+**Revision:** 1.3
 **Profile:** Profile 1.0
 
 ## 1. Scope
@@ -94,12 +94,12 @@ decision table is:
 The compiler and parser shall not normalize sign-zero or infinity. Proposed
 fixtures shall be separate:
 
-- G-16-FINITE: valid finite records.
-- G-16-POSZERO: proposed valid positive zero.
-- G-16-NEGZERO: proposed valid negative zero.
-- G-16-POSINF: unresolved, either rejected or accepted only after explicit approval.
-- G-16-NEGINF: unresolved, either rejected or accepted only after explicit approval.
-- G-17-NAN: reject.
+- G-14: proposed valid finite records.
+- G-15: proposed valid positive zero.
+- G-16: proposed valid negative zero.
+- G-17: unresolved; rejection is the proposed recommendation.
+- G-18: unresolved; rejection is the proposed recommendation.
+- G-19: reject NaN.
 
 ### Canonical ordering and limits
 
@@ -168,10 +168,33 @@ Function names:
   may restrict names to canonical UTF-8 bytes with separators in those
   positions and with no forbidden byte. This restriction is not approved.
 - Names are 1-255 bytes.
-- Duplicate duplicate SYMB category-1 records reject. Duplicate canonical
+- Duplicate canonical SYMB category-1 records reject. Duplicate canonical
   Function identities in multiple FUNC descriptors are
   `RECOMMENDED_FOR_APPROVAL` for rejection; this is not yet maintainer-approved.
 - Deterministic sorting uses category 1, then exact canonical name bytes.
+
+### Source-level Function name resolution
+
+Static Call resolution is source-context dependent. The proposed mapping is:
+
+- Fully qualified source names begin with `\` and map to the canonical name
+  without that leading separator.
+- Unqualified names in a namespace context first map in that namespace.
+  If no namespace-local descriptor is resolved, PHP fallback behavior is
+  outside the approved subset and remains unresolved.
+- `namespace\name` maps relative to the source Unit's namespace.
+- `use function Imported\Name;` maps the imported short name to
+  `Imported\Name`.
+- `use function Imported\Name as Alias;` maps `Alias` to `Imported\Name`.
+- Group imports and other import forms are not established by the canonical
+  contract and remain unresolved.
+
+ASCII letters in canonical identity comparison are folded only by the encoder
+or parser's exact `A-Z -> a-z` transform. No Unicode case-folding or
+normalization is performed. Non-ASCII PHP identifier bytes and their exact
+grammar remain unresolved. The existing Compiler implementation is evidence
+for the namespace/import resolution shapes above, not approval of a broader
+PHP name-resolution contract.
 
 Variable names:
 
@@ -251,8 +274,15 @@ For `functionCount == N`, `aggregateParameterCount == P`, and
 - `functionSlotTableOffset = parameterTableOffset + 8 * P`
 - `sectionLength = functionSlotTableOffset + 4 * S`
 
-Both header offset fields must equal these values. Descriptor count must be
-nonzero in a present FUNC section. The parameter and slot tables may be empty;
+All three header offsets must equal these checked canonical values:
+
+- `descriptorTableOffset == 32`
+- `parameterTableOffset == 32 + 40 * functionCount`
+- `functionSlotTableOffset == parameterTableOffset
+  + 8 * aggregateParameterCount`
+
+Descriptor count must be nonzero in a present FUNC section. The parameter
+and slot tables may be empty;
 for `P == 0`, the parameter table has zero bytes and the slot table begins at
 `parameterTableOffset`; for `S == 0`, the slot table has zero bytes and
 `sectionLength == functionSlotTableOffset`.
@@ -281,6 +311,13 @@ Exactly 40 bytes:
 Function indexes are contiguous from zero and descriptors are sorted by index.
 SYMB references must use category 1. Owner Unit ID must identify exactly one
 CODE Unit. Flags must be zero and reserved bytes must be zero.
+
+Mandatory structural invariant:
+
+`functionSlotCount >= totalParameterCount`
+
+This invariant applies because parameter ordinals `0` through
+`totalParameterCount - 1` map to the first same-numbered Function Local Slots.
 
 Parameter ranges and slot ranges must be non-overlapping between descriptors.
 The range for Function `i` is:
@@ -322,6 +359,12 @@ Exactly 8 bytes:
 
 - Required parameters precede optional parameters.
 - `requiredParameterCount <= totalParameterCount`.
+- Parameter ordinals below `requiredParameterCount` must use
+  `0xffffffff` as the Default CONS index.
+- Parameter ordinals at or above `requiredParameterCount` and below
+  `totalParameterCount` must not use `0xffffffff`.
+- Every optional Default CONS index must resolve to a canonical allowed
+  null/bool/int64/float64/string record.
 - Optional defaults refer only to canonical null/bool/int64/float64/string
   CONS records. This scalar/null value-domain restriction is a proposed
   Profile 1.0 rule, not a consequence already approved by D-03.
@@ -358,13 +401,16 @@ Zero slots are valid. There is no separate per-Function slot sentinel.
 - Reject slot bytes outside
   `[functionSlotTableOffset, sectionLength)`.
 - Reject trailing bytes.
-- Reject invalid SYMB categories, duplicate identities, invalid owner Units,
-  missing stream mappings, and duplicate SYMB category-1 records.
+- Reject invalid SYMB categories and invalid owner Units.
+- Reject duplicate canonical SYMB category-1 or other duplicate canonical
+  SYMB records in the profile's category rules.
 - Multiple FUNC descriptors with the same canonical Function identity
   may be rejected only as a `RECOMMENDED_FOR_APPROVAL` rule; the
   `UNRESOLVED` Decision Package status for registration duplicates does not
   authorize such rejection without explicit maintainer approval.
 - Reject aggregate parameter or Local Slot overflow.
+- Reject `functionSlotCount < totalParameterCount` during both structural
+  descriptor validation and cross-section validation.
 
 ## 6. CODE
 
@@ -503,6 +549,23 @@ descriptor count is part of its own fixed header.
   terminal successors, unsupported METHOD_CALL, and invalid references reject.
 - HALT is permitted only in a Unit stream.
 - Unit fallthrough semantics are unresolved below.
+
+### Terminal opcode ownership
+
+ADR-013, Profile 1.0 opcode table:
+
+- `HALT`: permitted only in a Top-Level Unit. It is invalid in a Function
+  stream.
+- `RETURN`: value flag `u8`, terminal, and valid in either 0-value or 1-value
+  form. ADR-013 does not explicitly state a Top-Level/Function owner restriction
+  for `RETURN`; the existing proposal to reject Top-Level `RETURN` is therefore
+  not derived from ADR-013 and remains `UNRESOLVED`.
+- `THROW`: terminal, consumes one supported Throwable value. ADR-013 does not
+  restrict THROW to one owner stream kind. Its Profile 1.0 owner scope remains
+  `UNRESOLVED` if Unit-versus-Function support must be distinct.
+- Terminal stack requirements are exact: `RETURN` has no consumed value for
+  flag 0 or consumes one value for flag 1; `THROW` consumes one Throwable;
+  `HALT` consumes zero values.
 
 ## 8. Static verification roots
 

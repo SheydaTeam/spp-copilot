@@ -2,15 +2,15 @@
 
 **Status:** `READY_FOR_MAINTAINER_REVIEW`
 **Scope:** Normative specification review only; no implementation authorization
-**Revision:** 3.1
+**Revision:** 3.2
 
 ## 1. Canonical manifest
 
 | Deliverable | Revision | Authority |
 |---|---|---|
-| `docs/specs/SPEC-BYTECODE-RESOURCE-LIMITS.md` | 1.2 | Canonical R-08 specification |
-| `docs/specs/SPEC-SERIALIZED-CODE.md` | 1.2 | Canonical R-09 specification |
-| `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md` | 3.1 | This decision package |
+| `docs/specs/SPEC-BYTECODE-RESOURCE-LIMITS.md` | 1.3 | Canonical R-08 specification |
+| `docs/specs/SPEC-SERIALIZED-CODE.md` | 1.3 | Canonical R-09 specification |
+| `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md` | 3.2 | This decision package |
 
 The files in `docs/proposals/` are historical references only and must not
 be treated as authoritative.
@@ -32,7 +32,7 @@ be treated as authoritative.
 |---|---|---|---|
 | 256 parameter limit | `RECOMMENDED_FOR_APPROVAL` | Approve 256 parameters per Function and 256-call argc. | Retain as a proposed limit until explicit approval. |
 | Numeric static limits | `RECOMMENDED_FOR_APPROVAL` | Approve Unit, Function, instruction, pool, slot, stack, branch, and work budgets. | No numeric proposal is approved; benchmark evidence is required. |
-| Verifier work bound | `BLOCKED_BY_MISSING_EVIDENCE` | Fixed accepted-state and fixed worklist limits. | Use accepted states <= I and queue insertions <= accepted states; processing <= accepted states; successor attempts <= 2I. No fixed worklist limit is retained. |
+| Verifier work bound | Derived; no independent fixed limit | Accepted states <= I, queue insertions <= accepted states, processing <= accepted states, successor attempts <= 2I. | Fixed Queue Insertion and Processing limits are unapproved. |
 | CONS float policy | `UNRESOLVED` | Infinity and signed-zero behavior. | Finite and signed zero proposed valid; +/− infinity unresolved and proposed reject; NaN reject. |
 | CONS/SYMB canonical format | `RECOMMENDED_FOR_APPROVAL` | Exact record, ordering, identity, and length rules. | Approve only after the explicit format review. |
 | FUNC layout | `RECOMMENDED_FOR_APPROVAL` | 32-byte header, 40-byte descriptors, 8-byte parameters, 4-byte Slots. | Candidate layout in the canonical serialized spec; no approval until maintainer review. |
@@ -41,6 +41,8 @@ be treated as authoritative.
 | Function registration | `UNRESOLVED` | Package eager/Unit initialized, duplicates, cross-Unit calls, conditionals, serialization order. | Package eager is a recommendation only. |
 | Duplicate FUNC descriptor identity | `RECOMMENDED_FOR_APPROVAL` | Reject multiple descriptors for the same canonical Function identity. | Duplicate SYMB category-1 records reject; duplicate descriptors remain proposed. |
 | Unit fallthrough | `UNRESOLVED` | Normal termination, implicit HALT, or empty/declaration-only only. | Keep open; ADR-013 does not settle it. |
+| RETURN/THROW ownership | `UNRESOLVED` | Top-Level Unit versus Function ownership and THROW owner scope. | HALT is Unit-only; ADR-013 does not settle RETURN or THROW owner scope. |
+| Function name resolution | `UNRESOLVED` | Namespace, fully qualified, use-function alias, ASCII/non-ASCII mapping. | Proposal documents source shapes; no broad PHP grammar or Unicode rule is approved. |
 | Dynamic callable/method support | `UNRESOLVED` | Whether to add support in a later profile. | Profile 1.0 rejects METHOD_CALL and dynamic callable identities. |
 
 ## 4. Deferred until Runtime implementation
@@ -83,15 +85,15 @@ Every item in this package uses one of:
 
 ### Unresolved
 
-- Verifier fixed worklist bounds.
 - Positive/negative infinity serialization.
 - Array and other constant-expression defaults in Profile 1.0.
 - Entry-selection unanswered cases.
 - Function registration semantics.
 - Unit fallthrough.
 - Exact benchmark-derived resource thresholds.
-- Whether a fixed package instruction count and fixed accepted-state count are
-  independent or derived bounds.
+- Final Unit end-of-stream behavior.
+- RETURN Top-Level/Function ownership and THROW owner scope.
+- Function name resolution for namespaces, imports, aliases, and non-ASCII names.
 - Exact non-ASCII PHP Function and Variable identifier grammar.
 - Unit initial operand-stack height if ADR-013 is not sufficient authority.
 
@@ -100,7 +102,8 @@ Every item in this package uses one of:
 - Promotion of numeric static limits to normative status.
 - Promotion of finite/signed-zero float proposals to approved status.
 - Fixture results labeled compiler-generated until compiler evidence exists.
-- Fixed accepted-state and worklist benchmark thresholds.
+- Fixed Queue Insertion and Processing benchmark thresholds.
+- A separate accepted-state cap below the package Instruction bound.
 
 ## 6. Entry selection
 
@@ -159,6 +162,8 @@ Validation uses two bounded passes:
 The fixed old worklist values are removed. For package
 `instructionBoundaryCount = I`:
 
+- State Map key: `(ownerStreamKind, ownerIndex, streamOffset)`;
+  value: one accepted `stackHeight`.
 - `acceptedStateCount <= I`
 - `queueInsertionCount <= acceptedStateCount`
 - `processingStepCount <= acceptedStateCount`
@@ -166,6 +171,10 @@ The fixed old worklist values are removed. For package
 
 The factor two derives from `JUMP_IF_FALSE`, the only ADR-013 branch opcode
 with two successors. A state is not reinserted or reprocessed after acceptance.
+All verifier roots are accepted states and are included in queue insertions.
+
+The 1,000,000 accepted-state proposal is redundant under the 1,000,000
+package Instruction proposal and is not an independent approved limit.
 
 ## 11. Empty Unit and compiler compatibility
 
@@ -174,7 +183,40 @@ source files may be represented by zero-length Unit streams. HALT-only Unit
 streams are a separate valid proposed form. No fixture is compiler-generated
 unless exact compiler evidence exists.
 
-## 12. Implementation dependency order
+## 12. Terminal ownership
+
+ADR-013's opcode table and verifier text establish:
+
+- `HALT` is Unit-only.
+- `RETURN` and `THROW` have terminal stack behavior but ADR-013 does not settle
+  every Top-Level/Function owner restriction. `RETURN` and `THROW` ownership
+  remain unresolved where a proposed profile rule depends on a separate owner
+  constraint.
+- `RETURN` with flag 0 consumes zero values; flag 1 consumes one value.
+- `THROW` consumes one Throwable value.
+- Reaching end-of-range in a Function is invalid when it is an unreached
+  fallthrough beyond the Function code range; see ADR-013 verifier rejection
+  text.
+
+Unit end-of-stream remains unresolved and is not implicit HALT.
+
+## 13. FUNC structural consistency
+
+For R-09 implementation candidates:
+
+- `functionSlotCount >= totalParameterCount`.
+- Parameter ordinals below `requiredParameterCount` use the required sentinel
+  `0xffffffff`.
+- Optional ordinals use valid allowed CONS indexes, never `0xffffffff`.
+- `requiredParameterCount <= totalParameterCount`.
+- Duplicate canonical SYMB records reject.
+- Multiple FUNC descriptors referring to the same canonical identity are a
+  separate `RECOMMENDED_FOR_APPROVAL` recommendation, not an approved rejection.
+
+Float fixtures use G-14 through G-19 for finite, positive zero, negative zero,
+positive infinity, negative infinity, and NaN, respectively.
+
+## 14. Implementation dependency order
 
 The following decisions must be resolved before serializer/parser
 implementation:
@@ -188,7 +230,7 @@ implementation:
 
 Runtime implementation is a separate later authorization.
 
-## 13. Specification vs implementation boundary
+## 15. Specification vs implementation boundary
 
 Specification approval and implementation authorization are separate. This
 revision does not approve an ADR, does not authorize Phase 4, and changes no

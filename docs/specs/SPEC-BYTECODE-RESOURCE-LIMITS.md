@@ -2,7 +2,7 @@
 
 **Status:** `RECOMMENDED_FOR_APPROVAL` for open limits; no Runtime implementation
 **Format:** SPB 1.0 bytecode profile
-**Revision:** 1.2
+**Revision:** 1.3
 
 ## 1. Scope and authority
 
@@ -16,11 +16,18 @@ This document does not approve Runtime execution limits. Execution steps,
 call-frame depth, recursion, dynamic allocation, string/array growth, Runtime
 memory, and native-call limits remain deferred.
 
-## 2. Approved limits
+## 2. Limit classifications
+
+### Maintainer-approved limits
 
 | Limit | Value | Status |
 |---|---:|---|
 | Complete CODE section | 16 MiB | `MAINTAINER_APPROVED` |
+
+### Recommended limits
+
+| Limit | Value | Status |
+|---|---:|---|
 | Maximum parameters per Function | 256 | `RECOMMENDED_FOR_APPROVAL` |
 | Maximum Function Call argc | 256 | `RECOMMENDED_FOR_APPROVAL`; also <= descriptor total parameter count |
 
@@ -51,10 +58,10 @@ because it appears here.
 | Instructions per package | 1,000,000 | Shared verifier | Sum of decoded instruction boundaries |
 | Branch target uses per package | 262,144 | Shared verifier | Count every JUMP/JUMP_IF_FALSE operand |
 | Static operand-stack depth | 1,024 values | Shared verifier | A single fixed-height integer per accepted state |
-| Unique accepted verifier states | 1,000,000 | Shared verifier | Proposed fixed package bound; benchmark evidence unresolved |
-| Queue insertion count | Fixed limit unresolved | Shared verifier | Derive from accepted state count; fixed limit not approved |
-| Successor edge attempt count | Fixed limit unresolved | Shared verifier | Derive from instruction count and opcode successor maxima |
-| Processing steps | Fixed limit unresolved | Shared verifier | Exactly one step per accepted/dequeued state |
+| Unique accepted verifier states | Derived: <= I, I <= 1,000,000 | Shared verifier | No independent fixed limit |
+| Queue insertion count | Derived: <= accepted states | Shared verifier | No fixed limit |
+| Successor edge attempt count | Derived: <= 2I | Shared verifier | No fixed limit |
+| Processing steps | Derived: <= accepted states | Shared verifier | Exactly one step per accepted/dequeued state |
 
 ## 4. Constant and symbol byte accounting
 
@@ -89,11 +96,10 @@ payload or record-area limits.
 
 The verifier shall bound and account for each structure independently:
 
-- **State map:** accepted `(ownerKind, ownerIndex, streamOffset, stackHeight)`
-  tuples. The state map stores one entry for each accepted state.
-- **Worklist:** dequeued-pending accepted states only. A duplicate state is
-  never inserted while it remains or has already been accepted. It is bounded
-  by accepted states plus the initial state, not by every branch attempt.
+- **State map:** key `(ownerKind, ownerIndex, streamOffset)` and value
+  `stackHeight`. This map stores at most one accepted height per boundary.
+- **Worklist:** accepted states that have not yet been processed. An accepted
+  state is inserted once and dequeued once.
 - **Instruction-boundary map:** one set or sorted map per owner stream. It
   records decoded opcode and operand boundaries and is not the state map.
 - **Stack-height tracking:** scalar integer height carried with each accepted
@@ -112,18 +118,16 @@ accounting categories. Serialized bytes are not PHP Runtime memory.
 boundaries in all non-empty Unit and Function streams. It excludes zero-length
 Unit streams and does not include operand bytes.
 
-The preferred state identity is
-`(ownerStreamKind, ownerIndex, streamOffset)`.
-Each such key stores one accepted `stackHeight`. The state tuple
-`(ownerStreamKind, ownerIndex, streamOffset, stackHeight)` is the accepted
-verifier state. A conflicting second stack height at an existing boundary
-rejects the stream.
+The actual State Map key is
+`(ownerStreamKind, ownerIndex, streamOffset)`. Its value is exactly one
+accepted `stackHeight`. The conceptually accepted state is that key plus its
+accepted value. It is not a multi-height map entry.
 
-- `acceptedStateCount`: accepted unique
-  `(ownerStreamKind, ownerIndex, streamOffset, stackHeight)` tuples.
-- `queueInsertionCount`: accepted states inserted into the worklist. Initial
-  roots and newly accepted successor states are inserted once. A duplicate or
-  already accepted state is never inserted again.
+- `acceptedStateCount`: accepted unique State Map keys.
+- `queueInsertionCount`: accepted States inserted into the worklist. Every
+  verifier root is included. A second visit with the same height is a duplicate
+  and is neither reinserted nor reprocessed. A second visit with a different
+  height rejects the stream.
 - `successorEdgeAttemptCount`: every successor edge produced or attempted from
   a processed instruction, including an edge to an already accepted state.
 - `processingStepCount`: accepted states dequeued and processed exactly once.
@@ -136,14 +140,25 @@ The relationships are:
 - `successorEdgeAttemptCount <= maximumSuccessorsPerInstruction *
   instructionBoundaryCount`.
 
-Actual successor maxima follow ADR-013:
+Actual successor maxima follow the complete ADR-013 Profile 1.0 opcode table:
 
-- `JUMP` has one successor and no fall-through.
-- `JUMP_IF_FALSE` has two successors: the target and the following boundary.
-- `NOP`, `CONST`, `LOCAL_GET`, `LOCAL_SET`, `DUP`, `POP`, arithmetic,
-  comparison, and `FUNCTION_CALL` instructions that do not terminate have one
-  fall-through successor.
-- `RETURN`, `THROW`, and `HALT` have zero successors.
+| Opcodes | Terminal | Branch | Fallthrough | Maximum successors |
+|---|---|---|---|---:|
+| NOP | No | No | Existing next boundary | 1 |
+| CONST | No | No | Existing next boundary | 1 |
+| LOCAL_GET | No | No | Existing next boundary | 1 |
+| LOCAL_SET | No | No | Existing next boundary | 1 |
+| DUP | No | No | Existing next boundary | 1 |
+| POP | No | No | Existing next boundary | 1 |
+| ADD, SUB, MUL, DIV, CONCAT | No | No | Existing next boundary | 1 |
+| EQ, IDENTICAL, LT | No | No | Existing next boundary | 1 |
+| JUMP | No | Target only | No | 1 |
+| JUMP_IF_FALSE | No | Target plus existing next boundary | Conditional | 2 |
+| FUNCTION_CALL | No | No | Existing next boundary | 1 |
+| METHOD_CALL | Profile 1.0 unsupported | No approved branch behavior | No approved fallthrough | `UNRESOLVED` |
+| RETURN | Yes | No | No | 0 |
+| THROW | Yes | No | No | 0 |
+| HALT | Yes | No | No | 0 |
 
 Therefore `maximumSuccessorsPerInstruction = 2` for the approved opcode
 profile. This produces
@@ -172,11 +187,36 @@ non-empty Unit and Function root, every instruction boundary in that stream
 must be reachable from that owner's root. Runtime entry eligibility does not
 reduce this coverage.
 
-A fixed `unique accepted state` limit of 1,000,000 remains proposed and
-**BLOCKED_BY_MISSING_EVIDENCE**. No fixed queue-insertion or processing limit
-is retained: queue insertions are derived from accepted states and processing
-steps equal queued accepted states. The Decision Package uses the same
-classification and formula.
+### Unit and Function stream ends
+
+- A nonterminal instruction that has a following instruction boundary
+  produces a normal fallthrough successor to that boundary.
+- Reaching the offset exactly at the end of a non-empty Unit stream is
+  end-of-Unit behavior. This is unresolved: it is not classified as valid,
+  invalid, normal termination, or implicit HALT until a maintainer decision.
+- A branch operand that leaves the owner stream is always invalid; it is
+  distinct from reaching the final offset of a Unit by ordinary fallthrough.
+- A terminal opcode has no successor. `HALT` is Unit-only. `THROW` and
+  `RETURN` ownership are covered in the R-09 terminal-ownership rule.
+- A zero-length Unit has no instruction boundary or state and no fallthrough
+  successor.
+
+For Function streams, ADR-013's verifier rule is exact:
+"reachable fall-through beyond a function's code range" is rejected
+(ADR-013, "The verifier must reject"). The ADR-013 verifier section also
+states that a terminal `RETURN`, `THROW`, or `HALT` has no successor. A
+Function reaching end-of-range without a terminal successor is therefore
+invalid; this specification does not extend Unit fallthrough semantics to
+Functions.
+
+A fixed 1,000,000 accepted-state limit is redundant while the package
+Instruction limit is also 1,000,000: `acceptedStateCount <=
+instructionBoundaryCount <= 1,000,000`. It is therefore not retained as an
+independent fixed limit. A separate lower accepted-state limit would require
+both a distinct memory constraint and benchmark evidence. No fixed
+queue-insertion or processing limit is retained: queue insertions and
+processing steps are derived from accepted states. The Decision Package uses
+the same classification and formula.
 
 ## 7. Branch-target limit
 
@@ -221,7 +261,7 @@ Implementations must test each maximum and maximum plus one:
 - 256/257 parameters.
 - 1,024/1,025 static stack heights.
 - 262,144/262,145 `branchTargetUseCount` values.
-- 1,000,000/1,000,001 unique accepted states.
+- Derived accepted-state overflow at I=1,000,000.
 - Derived worklist insertion and processing overflow.
 - Aggregate Local Slot, parameter, symbol, and constant overflow.
 
@@ -231,7 +271,7 @@ Before promotion to normative status, benchmark:
 
 - 1,000,000 linear instructions.
 - 262,144 branches per package.
-- 1,000,000 unique accepted states.
+- 1,000,000 package Instruction boundaries and derived accepted-state coverage.
 - Worklist insertion and processing workloads derived from `I`.
 - Worst-case 4,096 Units and 4,096 Functions.
 - Worst-case 262,144 aggregate Local Slots.

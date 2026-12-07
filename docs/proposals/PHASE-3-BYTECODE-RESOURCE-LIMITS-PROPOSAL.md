@@ -1,7 +1,7 @@
 # Historical Proposal: R-08 Bytecode Resource Limits
 
 **Status:** Historical reference only
-**Revision:** 2.1
+**Revision:** 2.2
 
 This file is retained for history. It is not authoritative and its old
 numeric recommendations do not remain pending decisions.
