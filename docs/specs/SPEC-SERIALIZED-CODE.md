@@ -1,7 +1,7 @@
 # SPP Serialized CONS, SYMB, FUNC, and CODE Specification
 
 **Status:** `RECOMMENDED_FOR_APPROVAL`; draft, not accepted
-**Revision:** 1.7
+**Revision:** 1.8
 **Profile:** Profile 1.0
 
 ## 1. Scope
@@ -461,10 +461,11 @@ Zero slots are valid. There is no separate per-Function slot sentinel.
 - Reject invalid SYMB categories and invalid owner Units.
 - Reject duplicate canonical SYMB category-1 or other duplicate canonical
   SYMB records in the profile's category rules.
-- Multiple FUNC descriptors with the same canonical Function identity
-  may be rejected only as a `RECOMMENDED_FOR_APPROVAL` rule; the
-  `UNRESOLVED` Decision Package status for registration duplicates does not
-  authorize such rejection without explicit maintainer approval.
+- Rejecting multiple FUNC descriptors with the same canonical Function
+  identity is a `RECOMMENDED_FOR_APPROVAL` structural rule, not an accepted
+  rule. This proposed descriptor-level check is distinct from the broader
+  `UNRESOLVED` Function Registration contract, including runtime registration
+  behavior.
 - Reject aggregate parameter or Local Slot overflow.
 - Reject `functionSlotCount < totalParameterCount` during both structural
   descriptor validation and cross-section validation.
@@ -588,8 +589,8 @@ stream.
 
 ADR-001 requires exactly one outer `META`, `CONS`, `SYMB`, `CODE`, and `SIGN`
 Section in every SPB 1.0 package. `CLAS`, `FUNC`, `EXCP`, and `IMPT` are
-conditional; `SMAP` is optional. The payload schemas are required even for
-empty pools or streams:
+conditional at the general container level; `SMAP` is optional. The payload
+schemas are required even for empty pools or streams:
 
 - `CONS`: 32-byte header, zero record count permitted.
 - `SYMB`: 32-byte header, zero symbol count permitted.
@@ -604,6 +605,18 @@ empty pools or streams:
 - Every FUNC descriptor must map to exactly one CODE Function Stream.
 - Every CODE Function Stream must map to exactly one FUNC descriptor.
 - Stream/descriptor indexes, owner Unit IDs, and stream ownership must agree.
+
+For Profile 1.0, `FUNC` is present if and only if the package contains one or
+more Function Streams. `CLAS`, `EXCP`, and `IMPT` features and Sections are
+unsupported and must not occur in a valid Profile 1.0 package; packages
+containing them reject. The general container phrase "required when used"
+does not permit these unsupported Profile 1.0 features or Sections.
+
+Unknown Section handling remains governed by ADR-001: unknown mandatory
+Sections reject; unknown optional Sections may be skipped only after the
+directory fields, bounds, alignment, padding, and signature-manifest entry
+have been validated. This specification adds no unknown-Section placement or
+ordering rule.
 
 The current container format exposes no conflict with this invariant:
 section presence is determinable from the CODE stream count, and FUNC

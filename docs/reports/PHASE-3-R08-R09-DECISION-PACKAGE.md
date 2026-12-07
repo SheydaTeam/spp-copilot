@@ -2,15 +2,15 @@
 
 **Status:** `READY_FOR_MAINTAINER_REVIEW`
 **Scope:** Normative specification review only; no implementation authorization
-**Revision:** 3.6
+**Revision:** 3.7
 
 ## 1. Canonical manifest
 
 | Deliverable | Revision | Authority |
 |---|---|---|
-| `docs/specs/SPEC-BYTECODE-RESOURCE-LIMITS.md` | 1.6 | Canonical R-08 specification |
-| `docs/specs/SPEC-SERIALIZED-CODE.md` | 1.7 | Canonical R-09 specification |
-| `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md` | 3.6 | This decision package |
+| `docs/specs/SPEC-BYTECODE-RESOURCE-LIMITS.md` | 1.7 | Canonical R-08 specification |
+| `docs/specs/SPEC-SERIALIZED-CODE.md` | 1.8 | Canonical R-09 specification |
+| `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md` | 3.7 | This decision package |
 
 The files in `docs/proposals/` are historical references only and must not
 be treated as authoritative.
@@ -38,8 +38,8 @@ be treated as authoritative.
 | FUNC layout | `RECOMMENDED_FOR_APPROVAL` | 32-byte header, 40-byte descriptors, 8-byte parameters, 4-byte Slots. | Candidate layout in the canonical serialized spec; no approval until maintainer review. |
 | Array and expression defaults | `UNRESOLVED` | Are array and other PHP constant-expression defaults in Profile 1.0? | Exclude them; no array constant format is added. |
 | Entry selection | `UNRESOLVED` | No-entry, multiple-entry, internal selection, and authorized selector. | External loader policy remains separate from serialization. |
-| Function registration | `UNRESOLVED` | Package eager/Unit initialized, duplicates, cross-Unit calls, conditionals, serialization order. | Package eager is a recommendation only. |
-| Duplicate FUNC descriptor identity | `RECOMMENDED_FOR_APPROVAL` | Reject multiple descriptors for the same canonical Function identity. | Duplicate SYMB category-1 records reject; duplicate descriptors remain proposed. |
+| Function registration | `UNRESOLVED` | Package-eager versus Unit-initialized registration, cross-Unit calls, conditional declarations, registration collisions and runtime behavior, and serialization-order effects. | Package-eager registration is a recommendation only. |
+| Duplicate FUNC descriptor identity | `RECOMMENDED_FOR_APPROVAL` | Proposed structural rejection of multiple descriptors for the same canonical Function identity; not an accepted rule and distinct from runtime registration semantics. | Duplicate SYMB category-1 records reject; duplicate FUNC descriptor rejection remains proposed. |
 | Unit fallthrough | `UNRESOLVED` | Normal termination, implicit HALT, or empty/declaration-only only. | Keep open; ADR-013 does not settle it. |
 | RETURN/THROW ownership | `UNRESOLVED` | Top-Level Unit versus Function ownership and THROW owner scope. | HALT is Unit-only; ADR-013 does not settle RETURN or THROW owner scope. |
 | Function name resolution | `UNRESOLVED` | Namespace, fully qualified, use-function alias, ASCII/non-ASCII mapping. | Proposal documents source shapes; no broad PHP grammar or Unicode rule is approved. |
@@ -172,6 +172,8 @@ The fixed old worklist values are removed. For package
 - State Map key: `(ownerStreamKind, ownerIndex, streamOffset)`;
   value: one accepted `stackHeight`.
 - `acceptedStateCount <= I`
+- `I` counts decoded opcode-start offsets only; operand offsets and spans are
+  tracked separately, if needed, and are not Instruction Boundaries.
 - `queueInsertionCount == acceptedStateCount` after the complete insertion
   phase
 - On successful verification,
@@ -260,11 +262,14 @@ The canonical wire identifier is `CONS` (`43 4F 4E 53`);
 ADR-001's prose should receive a later maintainer-authorized editorial amendment.
 
 Exactly one instance of `META`, `CONS`, `SYMB`, `CODE`, and `SIGN` is required.
-`CLAS`, `FUNC`, `EXCP`, and
-`IMPT` are conditional, and `SMAP` is optional. Duplicate IDs reject. The
-minimum Section count is five; maximum is 32. Unknown optional Sections are
-permitted only with flag bit 0 clear and bounded/validated bytes; unknown
-mandatory behavior rejects unknown Sections with flag bit 0 set.
+`CLAS`, `FUNC`, `EXCP`, and `IMPT` are conditional at the general container
+level, and `SMAP` is optional. Duplicate IDs reject. The minimum Section count
+is five; maximum is 32. For Profile 1.0, `FUNC` is present if and only if CODE
+contains Function Streams. `CLAS`, `EXCP`, and `IMPT` are unsupported and must
+not occur in a valid Profile 1.0 package. Unknown mandatory Sections reject;
+unknown optional Sections may be skipped only after the directory fields,
+bounds, alignment, padding, and signature-manifest entry have been validated,
+as required by ADR-001. No unknown-Section placement or ordering rule is added.
 
 - `CONS`: required. A 32-byte payload header with zero records is
   permitted by the proposed R-09 schema; a zero-length payload is not.
@@ -276,6 +281,13 @@ mandatory behavior rejects unknown Sections with flag bit 0 set.
   structurally or semantically valid by ADR-001 or ADR-013.
 - `FUNC`: absent for zero Function Streams and present for at least one.
   Descriptor count, stream count, and one-to-one mapping must agree.
+
+The proposed structural rejection of duplicate FUNC descriptors with the same
+canonical Function identity is `RECOMMENDED_FOR_APPROVAL`, not accepted.
+It is separate from the broader `UNRESOLVED` Function Registration contract:
+package-eager versus Unit-initialized registration, cross-Unit calls,
+conditional declarations, registration collisions and runtime behavior, and
+serialization-order effects.
 
 If a CONS or SYMB reference exists while its required Section is absent,
 the package is invalid. The outer ADR requires the Sections, so absence is a

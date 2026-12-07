@@ -2,7 +2,7 @@
 
 **Status:** `RECOMMENDED_FOR_APPROVAL` for open limits; no Runtime implementation
 **Format:** SPB 1.0 bytecode profile
-**Revision:** 1.6
+**Revision:** 1.7
 
 ## 1. Scope and authority
 
@@ -100,8 +100,10 @@ The verifier shall bound and account for each structure independently:
   `stackHeight`. This map stores at most one accepted height per boundary.
 - **Worklist:** accepted states that have not yet been processed. An accepted
   state is inserted once and dequeued once.
-- **Instruction-boundary map:** one set or sorted map per owner stream. It
-  records decoded opcode and operand boundaries and is not the state map.
+- **Opcode-start map:** one set or sorted map per owner stream. It records the
+  start offset of each decoded opcode, which is an Instruction Boundary.
+  Operand byte offsets or spans may be tracked separately for decoding,
+  diagnostics, or validation; they are not Instruction Boundaries.
 - **Stack-height tracking:** scalar integer height carried with each accepted
   state. A depth of 1,024 means each state carries one height integer; it does
   not mean 1,024 integer entries per state.
@@ -114,17 +116,17 @@ accounting categories. Serialized bytes are not PHP Runtime memory.
 
 ## 6. Worklist accounting
 
-`instructionBoundaryCount` is the total number of decoded instruction
-boundaries in all non-empty Unit and Function streams. It excludes zero-length
-Unit streams and does not include operand bytes.
+`instructionBoundaryCount` is the total number of decoded opcode-start offsets
+(Instruction Boundaries) in all non-empty Unit and Function streams. It
+excludes zero-length Unit streams and operand byte offsets or spans.
 
-An instruction boundary is exactly the start offset of an opcode byte. An
-operand byte offset is not an instruction boundary. The exclusive stream end
-offset is `streamCodeOffset + streamCodeLength`; it is a stream cursor, not an
-instruction boundary. A branch target must equal an instruction start offset
-in the same owner stream. A branch to the exclusive stream end offset is invalid
-unless that offset happens to be the start of another instruction (which, by
-definition, cannot be inferred from the end offset alone).
+An Instruction Boundary is exclusively the start offset of a decoded opcode.
+Operand byte offsets and spans may be tracked separately for decoding,
+diagnostics, or validation, but they are never Instruction Boundaries. The
+exclusive stream end offset is `streamCodeOffset + streamCodeLength`; it is a
+stream cursor, not an Instruction Boundary. A branch target must resolve to an
+actual opcode-start offset in the same owner stream, never an operand offset or
+the exclusive stream end.
 
 The actual State Map key is
 `(ownerStreamKind, ownerIndex, streamOffset)`. Its value is exactly one
