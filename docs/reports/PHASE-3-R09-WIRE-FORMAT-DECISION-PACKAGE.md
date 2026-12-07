@@ -2,9 +2,9 @@
 
 - **Status:** `READY_FOR_MAINTAINER_REVIEW`
 - **Project status:** `PHASE_3_BLOCKED`
-- **Document revision:** 1.3
+- **Document revision:** 1.4
 - **Prepared:** 2026-12-07
-- **Repository snapshot reviewed:** `3f6c6c70115028673fead33803e4eb2bcfa52477`
+- **Repository snapshot reviewed:** `aa9be4c19b9de3a889ae4c8ff876b1ffe3b632a6`
 - **Phase 3 implementation authorization:** NOT GRANTED
 - **Phase 4 authorization:** NOT GRANTED
 - **Individually answerable decisions:** 44
@@ -310,8 +310,12 @@ CONS type-inventory and raw-string conformance.
 
 **Candidate reference:** `docs/specs/SPEC-SERIALIZED-CODE.md:59-106`.
 
-**Candidate rule:** Keep the five type IDs and exact encodings in §4.2;
-strings are arbitrary PHP bytes, including NUL and invalid UTF-8.
+**Candidate rule:** The candidate inventory includes five type IDs, including
+Float64, with the exact encodings in §4.2; strings are arbitrary PHP bytes,
+including NUL and invalid UTF-8. C-03 decides whether Float64 exists as a CONS
+record type. It does not by itself decide whether Profile 1.0 accepts any
+Float64 values; C-05 through C-07 govern value-level behavior only if Float64
+is included.
 
 **Why:** Type inventory and byte treatment determine payload lengths,
 canonical sort keys, and default references.
@@ -329,10 +333,15 @@ serializer preserves raw string bytes; verifier checks index existence.
 
 **Recommended option:** A; keep default eligibility a separate decision.
 
+**Dependencies:** C-05, C-06, and C-07 are conditional on this type-inventory
+decision. If C-03 excludes Float64, none has an active Profile 1.0 encoding
+to govern; their future-profile policy may still be recorded separately.
+
 **Rationale:** This avoids conflating pool representation with use-site policy.
 
-**Remains unresolved:** Float edge cases and which values are eligible as
-defaults.
+**Remains unresolved:** Whether C-03 includes Float64 and, if it does, the
+value-level rules under C-05–C-07; which values are eligible as defaults
+remains separate.
 
 **Decision C-04 — CONS ordering and duplicate encoded records**
 
@@ -429,20 +438,29 @@ identity.
 **Current classification:** `RECOMMENDED_FOR_APPROVAL`
 
 **Priority:** `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` for finite and signed-zero
-float-record conformance only; it does not block CONS framing or non-float
-constant parsing.
+Float64 conformance only when C-03 includes Float64; it does not block CONS
+framing or non-float constant parsing.
 
 **Candidate reference:** `docs/specs/SPEC-SERIALIZED-CODE.md:113-125`.
 
-**Candidate rule:** Finite values use IEEE-754 binary64 BE; `+0` is
+**Dependency:** This decision is active for Profile 1.0 only if C-03 includes
+Float64. If C-03 excludes it, C-05 has no active Profile 1.0 encoding to
+govern.
+
+**Candidate rule:** If Float64 is included, finite values use IEEE-754
+binary64 BE; `+0` is
 `00 00 00 00 00 00 00 00`; `-0` is
 `80 00 00 00 00 00 00 00`; preserve sign and do not normalize.
 
 **Why:** PHP/compiler output and bytewise canonical ordering must distinguish
 or intentionally collapse signed zero.
 
-**Options:** A — approve finite and signed-zero candidate; B — normalize one or
-both zero signs to positive zero; C — reject floats pending a replacement.
+**Options:** A — support finite values and preserve the candidate signed-zero
+encodings; B — support finite values but normalize one or both zero signs to
+positive zero; C — reject all Float64 values in Profile 1.0. Under C, C-06 and
+C-07 impose no active Profile 1.0 value policy; reconcile C-03's type
+inventory with the rejection, and treat any infinity/NaN policy as future
+profile work.
 
 **Consequences:** Binary/canonical: A preserves exact sign bit; B merges two
 values under serialization; cross-Section: defaults inherit this decision;
@@ -452,20 +470,29 @@ numeric semantics remain PHP-subset-defined.
 **Parser / Serializer / Verifier:** Parser accepts only approved encodings;
 serializer preserves or normalizes as chosen; verifier checks valid pool index.
 
-**Recommended option:** A.
+**Recommended option:** A, only if C-03 includes Float64; not an approval.
 
 **Rationale:** Preserves source-observable IEEE signed-zero distinction and
 candidate determinism.
 
-**Remains unresolved:** Infinity, NaN, and default eligibility.
+**Remains unresolved:** Finite/signed-zero behavior if C-03 includes Float64;
+Infinity and NaN are separately conditional under C-06/C-07. Default
+eligibility remains separate.
 
 **Decision C-06 — Positive and negative infinity**
 
 **Current classification:** `UNRESOLVED`
 
-**Priority:** `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` for Infinity acceptance and
-canonical float conformance only; it does not block CONS framing or other
-constant types.
+**Priority:** `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` for Profile 1.0 Infinity
+conformance only if C-03 includes Float64 and C-05 selects finite-value
+support (Option A or B);
+otherwise this is inactive for Profile 1.0 and does not block framing or
+other constant types.
+
+**Dependency:** C-06 is an active Profile 1.0 value decision only if C-03
+includes Float64 and C-05 selects finite-value support (Option A or B). If
+either condition fails, any Infinity choice is future-profile policy, not an
+additional Profile 1.0 requirement.
 
 **Candidate reference:** `docs/specs/SPEC-SERIALIZED-CODE.md:113-134`;
 status `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:36,157-159`.
@@ -476,9 +503,11 @@ negative infinity is `ff f0 00 00 00 00 00 00`.
 **Why:** Neither acceptance nor rejection has maintainer approval; fixtures
 cannot be ambiguous.
 
-**Options:** A — accept both exact IEEE bit patterns; B — reject both in
+**Options:** If C-03 includes Float64 and C-05 selects finite-value support
+(Option A or B): A — accept both exact IEEE bit patterns; B — reject both in
 Profile 1.0 and consider later-profile support; C — request a different
-explicit canonical rule.
+explicit canonical rule. If C-03 excludes Float64 or C-05 rejects all
+Float64 values, record any choice only for a future profile.
 
 **Consequences:** Binary/canonical: A fixes bytes; B fixes invalidity; cross:
 defaults follow the pool rule; static: verifier must not depend on Compiler
@@ -487,35 +516,50 @@ ability; Runtime: arithmetic semantics would need separate treatment.
 **Parser / Serializer / Verifier:** Must all implement the same selected
 accept/reject rule.
 
-**Recommended option:** B for the initial profile, with later reconsideration
-only by separate decision.
+**Recommended option:** B for the initial profile only if C-03 includes
+Float64 and C-05 selects finite-value support; this is a recommendation, not
+an accepted rule. If either condition fails, C-06 is inactive for Profile
+1.0.
 
 **Rationale:** Avoids accepting exceptional values before their constant,
 ordering, and runtime arithmetic semantics are fully specified; this is a
 recommendation, not an accepted rule.
 
-**Remains unresolved:** Whether a later profile should encode infinities and
-how those values behave at runtime.
+**Remains unresolved:** Profile 1.0 Infinity acceptance only if Float64
+values are enabled; otherwise only a future-profile encoding and Runtime
+behavior remain open.
 
 **Decision C-07 — NaN**
 
 **Current classification:** `RECOMMENDED_FOR_APPROVAL`
 
-**Priority:** `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` for NaN encoding policy
-only; it does not block CONS framing or other constant types.
+**Priority:** `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` for Profile 1.0 NaN
+conformance only if C-03 includes Float64 and C-05 selects finite-value
+support (Option A or B);
+otherwise this is inactive for Profile 1.0 and does not block framing or
+other constant types.
+
+**Dependency:** C-07 is an active Profile 1.0 value decision only if C-03
+includes Float64 and C-05 selects finite-value support (Option A or B).
+Otherwise any NaN policy is future-profile policy, not an additional Profile
+1.0 requirement.
 
 **Candidate reference:** `docs/specs/SPEC-SERIALIZED-CODE.md:120-135`;
 status `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:36,85`.
 
-**Candidate rule:** Reject NaN; do not choose a canonical NaN payload. The
+**Candidate rule:** If C-03 includes Float64 and C-05 selects finite-value
+support, the candidate rejects NaN and chooses no canonical NaN payload. The
 candidate specifies no NaN byte pattern, so expected accepted bytes are not
 determinable unless Option B is selected and its exact pattern is approved.
 
 **Why:** IEEE-754 admits many NaN payloads/signs; accepting them without one
 encoding makes canonicalization ambiguous.
 
-**Options:** A — reject all NaN bit patterns; B — accept one specified quiet
-NaN bit pattern and reject all others; C — request replacement.
+**Options:** If C-03 includes Float64 and C-05 selects finite-value support:
+A — reject all NaN bit patterns; B — accept one specified quiet NaN bit
+pattern and reject all others; C — request replacement. If C-03 excludes
+Float64 or C-05 rejects all Float64 values, record any choice only for a
+future profile.
 
 **Consequences:** Binary/canonical: A has no serialized NaN; B must specify
 exact bytes; cross: defaults inherit decision; static: no special numeric
@@ -525,12 +569,15 @@ semantic question.
 **Parser / Serializer / Verifier:** Parser/serializer enforce the selected
 pattern policy; verifier validates referenced records.
 
-**Recommended option:** A.
+**Recommended option:** A only if C-03 includes Float64 and C-05 selects
+finite-value support; this remains a recommendation, not an accepted rule.
+If either condition fails, C-07 is inactive for Profile 1.0.
 
 **Rationale:** Avoids payload-dependent identity and matches the candidate
 rejection recommendation.
 
-**Remains unresolved:** Runtime arithmetic behavior if NaN can arise
+**Remains unresolved:** Profile 1.0 NaN handling only if Float64 values are
+enabled; Runtime arithmetic behavior remains separate if NaN can arise
 independently of serialized constants.
 
 **Decision C-08 — Independence of pool expressiveness and default eligibility**
@@ -1508,8 +1555,10 @@ float/default policy, and Runtime registration.
 
 **Current classification:** `UNRESOLVED`
 
-**Priority:** `BLOCKS_STATIC_VALIDATION` for these opcode/call forms only;
-does not block Section inventory or unrelated instruction parsing.
+**Priority:** `BLOCKS_STATIC_VALIDATION` for Profile 1.0 `METHOD_CALL`
+support only. Option B would also require symbol/descriptor/Section decisions
+before this opcode could be serialized and validated; unrelated Section
+inventory and instruction parsing remain outside this priority.
 
 **References:** ADR-013's opcode table assigns `METHOD_CALL` identifier
 `0x11`, operands (method-symbol index, `argc`, call-site mode), stack effect
@@ -1519,7 +1568,14 @@ line 71). ADR-013 introduces no SPB serialization or Runtime dispatch
 (`docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:34-44`) and requires
 class/member execution to be rejected until method dispatch and related
 semantics have approved executable contracts
-(`docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:103-107`). R-08 proposes
+(`docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:103-107`). The candidate
+SYMB schema lists only PHP Function, PHP variable, and canonical source-path
+categories (`docs/specs/SPEC-SERIALIZED-CODE.md:176-194`), while its FUNC
+descriptor is a Function descriptor using category 1
+(`docs/specs/SPEC-SERIALIZED-CODE.md:350-376`). Profile 1.0 currently rejects
+CLAS (`docs/specs/SPEC-SERIALIZED-CODE.md:588-623`; X-01 in this package).
+Neither source maps the ADR-013 method-symbol index to a serialized SYMB
+category, FUNC descriptor, or CLAS member. R-08 proposes
 rejecting serialized Profile 1.0 `METHOD_CALL` before CFG verification
 (`docs/specs/SPEC-BYTECODE-RESOURCE-LIMITS.md:191-193`); R-09 lists
 `METHOD_CALL` as unsupported/rejected in its candidate Profile 1.0
@@ -1543,8 +1599,11 @@ not approved here. No dynamic callable format or resolution is defined.
 | Opcode existence and identifier | `0x11` is assigned to `METHOD_CALL` in ADR-013 |
 | Operand representation | Method-symbol index, `argc`, and call-site mode are defined in ADR-013 |
 | Accepted opcode stack semantics | `receiver + argc -> 1` is defined in ADR-013's Phase 2 profile |
-| Symbol existence validation | ADR-013 requires the method symbol to exist |
-| Complete descriptor/member validation | Not fully defined; class/member execution remains rejected pending executable contracts |
+| Method-symbol index range | ADR-013 requires the method symbol to exist in its Phase 2 profile; serialized range checking depends on a method-symbol-to-SYMB mapping that is not defined |
+| Approved SYMB category | Not defined; candidate categories 1–3 are Function, variable, and source path, with no method category |
+| Descriptor/member structural reference | Not defined by the accepted opcode entry or current SYMB/FUNC candidate schemas |
+| Descriptor ownership and class relationship | Not defined; ADR-013 bars class/member execution pending executable contracts |
+| Static method target resolution | Not defined; no serialized method descriptor or mapping to a CODE stream is established |
 | Serialized Profile 1.0 inclusion/exclusion | Unresolved; R-08 and R-09 propose exclusion, but explicit authority for a narrower serialized profile is not present |
 | Runtime method dispatch | Not accepted; ADR-013 introduces no Runtime dispatch |
 
@@ -1557,14 +1616,45 @@ retain it and specify complete static reference, descriptor/member, and
 Runtime contracts; C — request a different explicit profile boundary. No
 option is selected here; none changes ADR-013 by implication.
 
-**Consequences:** Binary/canonical: no Section layout change; cross-Section:
-does not alter FUNC/SYMB/CODE presence; static: A rejects these forms while
-other supported opcodes remain valid; Runtime: no dynamic dispatch behavior
-is defined.
+**Option dependencies and layer effects:**
 
-**Parser / Serializer / Verifier:** Decoder/verifier reject unsupported
-instruction forms for Profile 1.0; serializer emits none unless a later
-profile is approved.
+- **A — exclude:** SYMB categories and CLAS support do not change; CLAS
+  remains unsupported under X-01. FUNC/CODE layout is unchanged. Decoder and
+  verifier reject `METHOD_CALL` as unsupported before CFG validation.
+  Runtime method dispatch and dynamic callable support remain absent.
+- **B — retain:** The method-symbol representation and canonical reference
+  must first be decided; do not assume category 1, 2, or 3 means a method.
+  If the representation requires class/member descriptors, CLAS support and
+  its payload/reference contract must also be decided because X-01 currently
+  excludes CLAS. Existing FUNC descriptors describe Functions, not methods;
+  any mapping to FUNC/CODE targets, ownership, and arity requires an explicit
+  contract. Decoder and verifier cannot validate category, descriptor,
+  ownership, or static target resolution until those rules exist. Runtime
+  execution additionally requires an approved executable dispatch contract.
+- **C — another boundary:** State explicitly whether the selected boundary
+  excludes the opcode as in A or retains it as in B; the corresponding
+  dependencies apply. No support follows from the alternative label alone.
+
+S-01 is relevant if a method reference uses SYMB. S-02/F-03/F-07/X-02 are
+relevant only if a later decision maps method identities to Function
+identities/descriptors and their call rules. S-05 is relevant only if method
+name resolution is defined to reuse its namespace/import subset. S-03 has no
+established relationship to method identity; category 2 is for variables.
+ADR-013 does not establish any of these mappings. Option B may therefore
+require separate future decisions for method-symbol representation,
+descriptor/member mapping, and CLAS support if needed. No new decision IDs
+are introduced here.
+
+**Consequences:** Binary/canonical: no Section layout change; cross-Section:
+Option A leaves FUNC/SYMB/CODE unchanged; Option B requires the additional
+symbol and any descriptor/Section contracts above; static: A rejects this
+opcode while other supported opcodes remain independently governed; Runtime:
+no dispatch is added unless a separate executable contract is approved.
+
+**Parser / Serializer / Verifier:** Under A, decoder/verifier reject this
+unsupported instruction before CFG validation and serializer emits none.
+Under B, decoding, serialized symbol/category checks, descriptor resolution,
+and static target validation require the separately approved contracts above.
 
 **Recommended option:** A for serialized Profile 1.0, conditional on explicit
 authority compatible with ADR-013; this is not approved.
@@ -2085,57 +2175,68 @@ but ADR-013 does not already approve it.
 **Remains unresolved:** Whether Profile 1.0 rejects or permits decoded
 unreachable instructions in Unit and Function streams.
 
-**Decision V-14 — Unit branch targets at the exclusive stream end**
+**Decision V-14 — Unit branch-target boundary policy**
 
 **Current classification:** `RECOMMENDED_FOR_APPROVAL`
 
-**Priority:** `BLOCKS_STATIC_VALIDATION` for the Unit-stream branch-target
-policy only; Function-stream validation remains governed by ADR-013.
+**Priority:** `BLOCKS_STATIC_VALIDATION` for the complete Unit-stream
+branch-target policy only; Function-stream validation remains governed by
+ADR-013.
 
 **References:** ADR-013 requires Function branch targets to be instruction
 boundaries within the Function code stream and defines instructions as an
 opcode followed by its operands
 (`docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:34-43,68-69,89-92`).
-The exclusive Function-stream end is not an opcode start, so rejecting it
-follows from those accepted rules and is not a separate vote. R-09 defines
-the exclusive end as not an instruction boundary for serialized owner streams,
-including Units (`docs/specs/SPEC-SERIALIZED-CODE.md:632-643`); this R-09
-candidate extension is not established by ADR-013 for Unit streams.
+For Function streams, branch targets must be instruction boundaries within
+that Function stream; instructions begin with an opcode and are followed by
+their operands. Operand-byte and exclusive-end rejection therefore follow
+from the accepted Function rules and are not separate votes. R-09's
+candidate defines opcode-start boundaries, operand-byte rejection,
+exclusive-end rejection, and same-owner-stream confinement for serialized
+streams (`docs/specs/SPEC-SERIALIZED-CODE.md:632-643`); ADR-013 does not
+establish any of those branch-validation rules for Units.
 
-**Candidate rule:** This decision concerns only whether a Unit branch may
-target the exclusive Unit-stream end. It is distinct from reachable Unit
-fallthrough at the end (V-05) and from unreachable-instruction rejection
-(V-13). Function-stream exclusive-end targets are already excluded by the
-accepted ADR-013 Function rules and are outside this decision.
+**Candidate rule:** V-14 decides the complete Unit branch-target set:
+whether a target must be an opcode start, whether operand-byte targets
+reject, whether the exclusive Unit-stream end is permitted, and whether a
+target must remain within that same Unit stream. Each is a Unit-profile
+proposal, not an accepted consequence of Function rules. This is distinct
+from Unit fallthrough at the end (V-05) and unreachable-instruction
+rejection (V-13).
 
-**Why:** ADR-013's Function verifier contract does not decide the corresponding
-branch-boundary rule for Unit streams. The Unit extension changes the valid
-target set even when the bytes and branch operand are otherwise well-formed.
+**Why:** Without an accepted Unit branch-boundary contract, deciding only
+the end cursor would leave the validity of operand-byte and cross-stream
+targets implicit.
 
-**Options:** A — require every Unit branch target to name an actual opcode
-start strictly before the Unit stream end; B — permit the exclusive Unit
-stream end as a branch target only with an explicit Unit completion contract;
-C — specify another exact Unit target set. Function-stream behavior is not
+**Options:** A — require every target to name an opcode start within the
+same Unit stream; operand-byte, other-stream, and exclusive-end targets
+reject. B — require opcode starts within the same Unit stream, but permit
+the exclusive end only under an explicit Unit completion contract; operand
+bytes and other streams still reject. C — specify another complete Unit
+target set, explicitly stating whether targets must be opcode starts,
+whether operand-byte targets reject, how the exclusive end is treated, and
+whether targets may leave the Unit stream. Function-stream behavior is not
 being put to a vote.
 
-**Consequences:** Binary/canonical: no byte-layout change; cross: this rule
-applies only to Unit streams; static: A rejects Unit end-cursor targets, while
-B additionally depends on Unit termination rules; Runtime: no implicit HALT
-or Runtime entry behavior is inferred.
+**Consequences:** Binary/canonical: no byte-layout change; cross: selected
+same-Unit or alternate target scope is explicit; static: verifier applies
+the selected opcode/operand/end boundary; Runtime: permitting the exclusive
+end does not imply HALT or Runtime entry behavior.
 
-**Parser / Serializer / Verifier:** Parser still decodes the target operand;
-serializer emits only Unit targets allowed by the selected rule; verifier
-applies the selected Unit target-set boundary before CFG completion checks.
+**Parser / Serializer / Verifier:** Parser decodes the target operand;
+serializer emits only targets allowed by the selected Unit policy; verifier
+checks opcode-start, operand-byte, stream-confinement, and end-target rules
+selected for Units before CFG completion checks.
 
 **Recommended option:** A, consistent with the R-09 candidate; it remains
 `RECOMMENDED_FOR_APPROVAL`.
 
-**Rationale:** The accepted Function rule already excludes its exclusive
-stream end; a separate maintainer decision is needed only to establish the
-corresponding Unit-stream contract.
+**Rationale:** The complete Unit target set is independently answerable
+without changing the accepted Function rules.
 
-**Remains unresolved:** Whether a Unit branch may target the exclusive
-Unit-stream end and, if permitted, the required Unit completion semantics.
+**Remains unresolved:** Unit opcode-start requirements, operand-byte target
+rejection, same-Unit-stream confinement, exclusive-end handling, and any
+Unit completion semantics required if the exclusive end is permitted.
 
 **Decision V-04 — Static versus Runtime Throwable validation**
 
@@ -2347,19 +2448,20 @@ candidate text only; they do not promote candidate rules. D-01–D-06 remain gro
 
 The priority category applies to complete Profile 1.0 conformance for the
 decision's named component or feature, not to unrelated functionality.
-In particular, C-05–C-07 block canonical conformance for the specified float
-cases only; they do not block CONS framing or parsing other constant types.
-The same scope limitation is stated in each affected card.
+In particular, C-05–C-07 block canonical conformance for their specified
+float cases only when C-03 includes Float64 and C-05 enables Float64 values;
+they do not block CONS framing or parsing other constant types. The same
+scope limitation is stated in each affected card.
 
 | ID | Topic | Primary classification | Priority |
 |---|---|---|---|
 | C-01 | CONS framing and exact lengths | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
 | C-02 | Empty CONS representation | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
-| C-03 | CONS types and raw strings | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
+| C-03 | CONS type inventory, Float64 presence, and raw strings | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
 | C-04 | CONS ordering and duplicate encoded records | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
-| C-05 | Finite floats and signed zero | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
-| C-06 | Positive/negative infinity | `UNRESOLVED` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
-| C-07 | NaN | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
+| C-05 | Basic Float64 support and signed zero, conditional on C-03 | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
+| C-06 | Positive/negative infinity, conditional on C-03/C-05 | `UNRESOLVED` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
+| C-07 | NaN, conditional on C-03/C-05 | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
 | C-08 | Pool expressiveness/default eligibility relationship | `UNRESOLVED` | `BLOCKS_STATIC_VALIDATION` |
 | C-09 | Duplicate semantic constants in compiler pool | `UNRESOLVED` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
 | S-01 | SYMB framing and empty pool | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
@@ -2394,7 +2496,7 @@ The same scope limitation is stated in each affected card.
 | V-10 | THROW pre-terminal height | `UNRESOLVED` | `BLOCKS_STATIC_VALIDATION` |
 | V-11 | HALT pre-terminal height | `UNRESOLVED` | `BLOCKS_STATIC_VALIDATION` |
 | V-13 | Unreachable instruction rejection | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_STATIC_VALIDATION` |
-| V-14 | Unit exclusive-end branch targets | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_STATIC_VALIDATION` for Unit-stream branch validation only |
+| V-14 | Complete Unit branch-target boundary policy | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_STATIC_VALIDATION` for Unit-stream branch validation only |
 | R-01 | Entry Selection boundary | `UNRESOLVED` | `CAN_BE_DEFERRED_TO_RUNTIME` |
 | R-02 | Function Registration scope | `UNRESOLVED` | `CAN_BE_DEFERRED_TO_RUNTIME` |
 
@@ -2407,15 +2509,17 @@ are not a second primary classification for the candidate decision.
 
 | Decisions | Primary domain | Independently answerable? | Implementation dependency / relationship | Runtime-only effect |
 |---|---|---|---|---|
-| C-01–C-07, C-09, S-01, F-01, F-02, F-04, K-01, K-04, X-01 | Wire-format framing/canonicalization and Section structure | Yes, each schema/presence rule is a separate decision | Section inventory (X-01) and FUNC/stream presence mapping (F-02) must agree; selected layouts constrain parsing but do not approve one another | None by themselves |
+| C-01, C-02, C-04, C-09, S-01, F-01, F-02, F-04, K-01, K-04, X-01 | Wire-format framing/canonicalization and Section structure | Yes, each schema/presence rule is a separate decision | Section inventory (X-01) and FUNC/stream presence mapping (F-02) must agree; selected layouts constrain parsing but do not approve one another | None by themselves |
+| C-03, C-05–C-07 | CONS type inventory and conditional Float64 value conformance | Yes; type existence, basic finite/signed-zero support, and exceptional-value policy are separate decisions with conditional applicability | Decide C-03 first. If it excludes Float64, C-05–C-07 have no active Profile 1.0 encoding. If C-03 includes it, C-05 determines finite/signed-zero support. C-06 and C-07 govern Infinity and NaN only if C-05 selects finite-value support (Option A or B); if C-05 rejects all Float64 values (Option C), they are inactive for Profile 1.0 and may be retained only as future-profile policy. No dependency implies approval | Runtime arithmetic semantics remain separate |
 | S-02, S-05 | Cross-Section identity and static name resolution | Yes, each identity/name-resolution rule can be approved separately | Both are needed before final static Function identity resolution | Runtime registration timing remains separate |
 | S-04 | Cross-Section identity / deterministic IDs | Yes | Must precede deterministic Unit ID assignment in K-02 | Filesystem path resolution is not implied |
 | F-03, F-07, X-02 | Cross-Section structure and static Function linking | Yes, but linked validation depends on each result | Static Function linking needs descriptor symbol/owner validity (F-03), unique descriptor identity (F-07), and resolved target/arity rules (X-02); S-02/S-05 define name mapping | Runtime activation and registration timing remain R-02 |
+| X-03 | Serialized METHOD_CALL profile boundary and conditional method-call resolution | Yes for the profile boundary; Option B implementation dependencies are conditional | X-01 governs Section support, including current CLAS exclusion. S-01 is relevant if a method reference uses SYMB. S-02/F-03/F-07/X-02 apply only if a later approved model maps method identities to Function identities/descriptors and their call rules; S-05 applies only if that model reuses its namespace/import rules. S-03 has no established method-identity dependency. Option B requires an explicit method-symbol representation and descriptor/member mapping, plus a CLAS decision if needed; no such future decisions or IDs are created here. ADR-013 remains the accepted opcode constraint | Option A adds no dispatch; Option B requires a separate executable Runtime contract |
 | C-08, F-05 | Static constant-use validation | C-08 relationship and F-05 exact type set are separate votes | F-05 applies the exact default-eligible type set consistently with C-08; CONS framing/record parsing does not depend on either vote | Runtime default evaluation is not specified |
 | K-02, K-03, K-05, V-01, V-05, V-06 | Cross-Section structure and static Unit verification | Yes, each acceptance/semantic rule is separately answerable | Complete Unit verification needs Unit identity/source rules (K-02), minimum inventory (K-03), empty-stream policy (K-05), initial height (V-01), end behavior (V-05), and normal-end height (V-06) | Entry selection remains R-01 |
 | V-02, V-07–V-11 | Static terminal stack verification | Yes; owner kind and each terminal's pre-height/residual policy are separate votes | Complete terminal verification requires RETURN owner/height decisions (V-02, V-07, V-08), THROW owner/height decisions (V-09, V-10), and HALT pre-height (V-11). Residual-value policy is part of each height decision, not a separate vote | Throwable type checking remains separately deferred by V-04 |
 | V-13 | Static reachability policy | Yes, independently answerable | Applying the policy requires the selected stream inventory/root and decoding rules (K-03, K-05, V-01); it does not depend on terminal pre-height decisions | None |
-| V-14 | Unit-stream static branch-target validity | Yes, independently answerable for the Unit extension; Function end-target rejection is derived from ADR-013 | Applying the Unit policy requires selected CODE layout and Unit inventory/stream ranges (K-01, K-02, K-03, K-05) and instruction decoding. If the Unit exclusive end is permitted, Unit completion rules (V-05/V-06) are dependencies. This does not reopen Function-stream rules | None |
+| V-14 | Complete Unit-stream branch-target boundary policy | Yes, independently answerable for the Unit extension; Function target boundaries are derived from ADR-013 | Applying the policy requires selected CODE layout and Unit inventory/stream ranges (K-01, K-02, K-03, K-05) and decoding. The Unit decision covers opcode-start versus operand-byte targets, same-Unit confinement, and exclusive-end handling. If the exclusive end is permitted, Unit completion rules (V-05/V-06) are dependencies. This does not reopen Function-stream rules | None |
 | R-01 | Runtime-only selection boundary | Yes | Does not block static validation of all serialized Units | Selection authority and which eligible Unit runs are Runtime concerns |
 | R-02 | Runtime-only registration behavior | Yes | Does not replace X-02's static target resolution or descriptor uniqueness | Registration timing, activation, collisions, and conditional declarations are Runtime concerns |
 
@@ -2428,7 +2532,9 @@ This is a proposal, not an authorized implementation plan:
 
 1. Confirm baseline classifications and preserve D-01–D-06.
 2. Decide CONS/SYMB/FUNC/CODE frame layouts, exact lengths, empty forms, and
-   section presence.
+   section presence. Decide the C-03 Float64 type inventory before C-05 basic
+   float behavior; C-06/C-07 apply to Profile 1.0 only if C-03 includes
+   Float64 and C-05 selects finite-value support (Option A or B).
 3. Decide names, source identity, defaults, duplicate descriptor behavior,
    and static cross-Unit link rules.
 4. Decide minimum/empty Unit policy, Unit root/fallthrough/final height, and
