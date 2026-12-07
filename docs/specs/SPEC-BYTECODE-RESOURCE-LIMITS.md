@@ -2,7 +2,7 @@
 
 **Status:** `RECOMMENDED_FOR_APPROVAL` for open limits; no Runtime implementation
 **Format:** SPB 1.0 bytecode profile
-**Revision:** 1.4
+**Revision:** 1.5
 
 ## 1. Scope and authority
 
@@ -59,7 +59,7 @@ because it appears here.
 | Branch target uses per package | 262,144 | Shared verifier | Count every JUMP/JUMP_IF_FALSE operand |
 | Static operand-stack depth | 1,024 values | Shared verifier | A single fixed-height integer per accepted state |
 | Unique accepted verifier states | Derived: <= I, I <= 1,000,000 | Shared verifier | No independent fixed limit |
-| Queue insertion count | Derived: <= accepted states | Shared verifier | No fixed limit |
+| Queue insertion count | Derived: == accepted states | Shared verifier | No fixed limit |
 | Successor edge attempt count | Derived: <= 2I | Shared verifier | No fixed limit |
 | Processing steps | Derived: <= accepted states | Shared verifier | Exactly one step per accepted/dequeued state |
 
@@ -118,6 +118,14 @@ accounting categories. Serialized bytes are not PHP Runtime memory.
 boundaries in all non-empty Unit and Function streams. It excludes zero-length
 Unit streams and does not include operand bytes.
 
+An instruction boundary is exactly the start offset of an opcode byte. An
+operand byte offset is not an instruction boundary. The exclusive stream end
+offset is `streamCodeOffset + streamCodeLength`; it is a stream cursor, not an
+instruction boundary. A branch target must equal an instruction start offset
+in the same owner stream. A branch to the exclusive stream end offset is invalid
+unless that offset happens to be the start of another instruction (which, by
+definition, cannot be inferred from the end offset alone).
+
 The actual State Map key is
 `(ownerStreamKind, ownerIndex, streamOffset)`. Its value is exactly one
 accepted `stackHeight`. The conceptually accepted state is that key plus its
@@ -145,6 +153,13 @@ The relationships are:
   instructionBoundaryCount`.
 
 Actual successor maxima follow the complete ADR-013 Profile 1.0 opcode table:
+
+Source locators in `docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md`:
+
+- "Instruction encoding and offsets", lines 34-43.
+- "Profile 1.0 opcode table", lines 48-74.
+- "The verifier must reject", lines 118-129.
+- "Stack-height analysis", lines 131-133.
 
 | Opcodes | Terminal | Branch | Fallthrough | Maximum successors |
 |---|---|---|---|---:|

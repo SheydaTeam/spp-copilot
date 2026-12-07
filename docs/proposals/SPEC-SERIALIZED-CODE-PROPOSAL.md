@@ -1,7 +1,7 @@
 # Historical Proposal: Serialized CONS, SYMB, FUNC, and CODE
 
 **Status:** Historical reference only
-**Revision:** 2.3
+**Revision:** 2.4
 
 This file is retained for history. It is not authoritative and its former
 binary layouts are not approved decisions.

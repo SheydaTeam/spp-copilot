@@ -1,7 +1,7 @@
 # SPP Serialized CONS, SYMB, FUNC, and CODE Specification
 
 **Status:** `RECOMMENDED_FOR_APPROVAL`; draft, not accepted
-**Revision:** 1.4
+**Revision:** 1.5
 **Profile:** Profile 1.0
 
 ## 1. Scope
@@ -20,12 +20,35 @@ Signature verification is required before semantic CODE validation.
 - Reserved fields and unsupported flag bits are zero; nonzero rejects.
 - No implicit alignment padding is permitted.
 - `CODE` contains no unaccounted gaps.
-- Trailing bytes reject unless the Section explicitly permits none.
+- Trailing bytes are rejected for every Section unless an explicit
+  section-specific rule permits them.
+- No current CONS, SYMB, FUNC, or CODE rule permits trailing bytes.
+- Exact Section-length checks are mandatory for all four Sections.
 - Canonical record ordering is explicit below.
 - All section lengths are exact and are checked without overflow.
 - No unbounded recursion or allocation is permitted while parsing.
 
 ## 3. CONS
+
+The outer-container identifier is `CONST`, as specified by ADR-001. `CONS`
+in this document names the payload schema carried by that required Section.
+
+ADR-001 requires `CONST`, `SYMB`, `CODE`, and `SIGN` in every SPB 1.0
+package. ADR-001, "Section directory" heading, Section Presence list and final
+line `The container layer permits a zero-length section, but each section's
+payload schema decides whether an empty payload is valid` are the authority
+for presence; it does not define a zero-length CONS payload.
+
+This payload schema does not permit a zero-length CONS section: its fixed
+32-byte header remains mandatory. A zero-record pool is represented by a valid
+32-byte header with `recordCount == 0` and `recordAreaLength == 0`. Therefore:
+
+- A package must contain exactly one `CONST`/CONS Section.
+- Its declared and physical lengths must equal at least 32 bytes.
+- `CONST` payload length zero is invalid.
+- If a CONS reference exists, the referenced index must be in the canonical
+  32-byte header-defined record area; absence of a record is a reference
+  rejection.
 
 ### Header
 
@@ -114,6 +137,21 @@ fixtures shall be separate:
 - Unknown type IDs reject.
 
 ## 4. SYMB
+
+ADR-001 requires `SYMB` in every SPB 1.0 package. Its payload schema must
+therefore be present even if no symbol is used. An empty SYMB payload is not
+the payload schema used here: the fixed 32-byte header is mandatory, with
+`symbolCount == 0` and `recordAreaLength == 0` representing an empty pool.
+
+- `SYMB` is absent only if ADR-001 or a later approved ADR changes the
+  presence rule; it is not optional in the current profile.
+- A CODE Unit with a source identity must have a valid
+  `sourceSymbolIndex` into category 3.
+- A FUNC descriptor and parameter/Slot record must resolve category-1 or
+  category-2 entries as applicable.
+- Any symbol reference with no `SYMB` Section is invalid because ADR-001
+  forbids absence in the package; a parser shall reject the structural package
+  rather than infer the reference.
 
 ### Header
 
@@ -529,6 +567,16 @@ stream.
 
 ### Section-presence invariant
 
+ADR-001 requires one outer `CODE` Section in every SPB 1.0 package. It also
+requires one outer `CONST` Section and one outer `SYMB` Section. The payload
+schemas are required even for empty pools or streams:
+
+- `CONS`/`CONST`: 32-byte header, zero record count permitted.
+- `SYMB`: 32-byte header, zero symbol count permitted.
+- `CODE`: 32-byte header and Unit inventory; the payload minimum is 32 bytes.
+- `FUNC`: absent when `functionStreamCount == 0`; present when
+  `functionStreamCount > 0`.
+
 - If `functionStreamCount == 0`, FUNC must be absent.
 - If `functionStreamCount > 0`, FUNC must be present.
 - If FUNC is present, its descriptor count must equal CODE
@@ -550,6 +598,12 @@ descriptor count is part of its own fixed header.
 - Truncated, overlong, or noncanonical operands reject.
 - Branch targets outside the owner stream, in operand bytes, or off
   instruction boundaries reject.
+- An instruction boundary is the start offset of an opcode byte.
+- An operand byte is not an instruction boundary.
+- The exclusive stream end offset is
+  `streamCodeOffset + streamCodeLength` and is not an instruction boundary.
+- A branch target must name an actual instruction start in the same owner
+  stream; it may not target the exclusive stream end merely as a stream cursor.
 - Stack underflow/overflow, inconsistent join heights, unreachable instructions,
   terminal successors, unsupported METHOD_CALL, and invalid references reject.
 - HALT is permitted only in a Unit stream.
@@ -716,13 +770,23 @@ ADR-013 does not settle Unit fallthrough.
 Ordinary fallthrough to the next instruction boundary is not the same as
 branching beyond an owner stream: the former follows the next instruction,
 while the latter is invalid. A branch operand is invalid unless it names an
-existing instruction boundary in the same owner stream. The final Unit stream
-offset is not a branch target unless that offset is itself an instruction
-boundary, and ordinary final-offset fallthrough remains unresolved.
+existing instruction boundary in the same owner stream. The exclusive final
+Unit stream offset is not a branch target; it is a stream cursor and not an
+instruction boundary. Ordinary final-offset fallthrough remains unresolved.
 An instruction at a terminal opcode is terminal and has no successor.
 An empty Unit has no instruction boundary and no verifier state.
 A HALT-only Unit has one terminal opcode.
 This specification does not infer that end-of-Unit means HALT.
+
+For stable source authority, ADR-013 is
+`docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md`:
+
+- "Profile 1.0 opcode table", lines 48-74, defines the complete opcode list,
+  operands, stack effects, and branch behavior.
+- "The verifier must reject", lines 118-129, rejects Function fall-through
+  beyond the code range.
+- "Stack-height analysis", lines 131-133, establishes Function entry and
+  terminal no-successor behavior.
 
 ## 14. Function registration
 

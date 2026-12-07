@@ -2,15 +2,15 @@
 
 **Status:** `READY_FOR_MAINTAINER_REVIEW`
 **Scope:** Normative specification review only; no implementation authorization
-**Revision:** 3.3
+**Revision:** 3.4
 
 ## 1. Canonical manifest
 
 | Deliverable | Revision | Authority |
 |---|---|---|
-| `docs/specs/SPEC-BYTECODE-RESOURCE-LIMITS.md` | 1.4 | Canonical R-08 specification |
-| `docs/specs/SPEC-SERIALIZED-CODE.md` | 1.4 | Canonical R-09 specification |
-| `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md` | 3.3 | This decision package |
+| `docs/specs/SPEC-BYTECODE-RESOURCE-LIMITS.md` | 1.5 | Canonical R-08 specification |
+| `docs/specs/SPEC-SERIALIZED-CODE.md` | 1.5 | Canonical R-09 specification |
+| `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md` | 3.4 | This decision package |
 
 The files in `docs/proposals/` are historical references only and must not
 be treated as authoritative.
@@ -32,8 +32,8 @@ be treated as authoritative.
 |---|---|---|---|
 | 256 parameter limit | `RECOMMENDED_FOR_APPROVAL` | Approve 256 parameters per Function and 256-call argc. | Retain as a proposed limit until explicit approval. |
 | Numeric static limits | `RECOMMENDED_FOR_APPROVAL` | Approve Unit, Function, instruction, pool, slot, stack, branch, and work budgets. | No numeric proposal is approved; benchmark evidence is required. |
-| Verifier work bound | Derived; no independent fixed limit | Accepted states <= I, queue insertions <= accepted states, processing <= accepted states, successor attempts <= 2I. | Fixed Queue Insertion and Processing limits are unapproved. |
-| CONS float policy | `UNRESOLVED` | Infinity and signed-zero behavior. | Finite and signed zero proposed valid; +/− infinity unresolved and proposed reject; NaN reject. |
+| Verifier work bound | Derived; no independent fixed limit | `acceptedStateCount <= I`; `queueInsertionCount == acceptedStateCount`; successful `processingStepCount == acceptedStateCount`; early failure may process fewer; successor attempts <= 2I. | No fixed worklist limits are retained. |
+| CONS float policy | Mixed: recommendation/unresolved | Finite and signed zero are recommendations. +/− infinity is unresolved. NaN has a proposed rejection. | Infinite-value approval is a Maintainer decision. |
 | CONS/SYMB canonical format | `RECOMMENDED_FOR_APPROVAL` | Exact record, ordering, identity, and length rules. | Approve only after the explicit format review. |
 | FUNC layout | `RECOMMENDED_FOR_APPROVAL` | 32-byte header, 40-byte descriptors, 8-byte parameters, 4-byte Slots. | Candidate layout in the canonical serialized spec; no approval until maintainer review. |
 | Array and expression defaults | `UNRESOLVED` | Are array and other PHP constant-expression defaults in Profile 1.0? | Exclude them; no array constant format is added. |
@@ -101,11 +101,8 @@ Every item in this package uses one of:
 
 ### Blocked by missing evidence
 
-- Promotion of numeric static limits to normative status.
-- Promotion of finite/signed-zero float proposals to approved status.
+- Promotion of numeric static limits that require benchmark evidence.
 - Fixture results labeled compiler-generated until compiler evidence exists.
-- Fixed Queue Insertion and Processing benchmark thresholds.
-- A separate accepted-state cap below the package Instruction bound.
 - Exact terminal leftover-stack/preterminal Stack Height evidence.
 
 ## 6. Entry selection
@@ -168,7 +165,8 @@ The fixed old worklist values are removed. For package
 - State Map key: `(ownerStreamKind, ownerIndex, streamOffset)`;
   value: one accepted `stackHeight`.
 - `acceptedStateCount <= I`
-- `queueInsertionCount == acceptedStateCount`
+- `queueInsertionCount == acceptedStateCount` after the complete insertion
+  phase
 - On successful verification,
   `processingStepCount == acceptedStateCount`
 - On early failed verification,
@@ -184,6 +182,7 @@ package Instruction proposal and is not an independent approved limit.
 METHOD_CALL is rejected before executable CFG verification and contributes no
 accepted executable successor. The approved executable ADR-013 opcode profile
 has maximum two successor attempts at JUMP_IF_FALSE.
+The package-wide proposed 1,000,000 Instruction limit is not approved.
 
 ## 11. Empty Unit and compiler compatibility
 
@@ -238,7 +237,45 @@ SYMB canonicalization uses one encoder rule: lowercase every ASCII `A-Z` to
 bytes reject. Variable names require exactly one leading `$` and no additional
 `$` in the identifier body. Non-ASCII identifier grammar remains unresolved.
 
-## 14. Implementation dependency order
+## 14. Section presence
+
+ADR-001, "Section directory", lines 54-85 of
+`docs/architecture/ADR/ADR-001-SPB-HEADER.md`, requires `CONST`, `SYMB`,
+`CODE`, and `SIGN` in every package. Lines 196-199 state that empty sections
+are permitted only when the corresponding payload schema accepts them.
+
+- `CONST`/CONS: required. A 32-byte payload header with zero records is
+  permitted by the proposed R-09 schema; a zero-length payload is not.
+- `SYMB`: required. A 32-byte payload header with zero symbols is permitted
+  by the proposed R-09 schema; a zero-length payload is not.
+- `CODE`: required. It has a 32-byte header; Unit count semantics remain
+  subject to the existing Unit/entry decisions.
+- `FUNC`: absent for zero Function Streams and present for at least one.
+  Descriptor count, stream count, and one-to-one mapping must agree.
+
+If a CONS or SYMB reference exists while its required Section is absent,
+the package is invalid. The outer ADR requires the Sections, so absence is a
+container/presence conflict rather than an optional payload behavior.
+Trailing bytes are rejected for CONS, SYMB, FUNC, and CODE.
+
+## 15. ADR-013 source references
+
+The exact approved source is
+`docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md`:
+
+- "Instruction encoding and offsets", lines 34-43:
+  operand encodings and branch offset basis.
+- "Profile 1.0 opcode table", lines 48-74:
+  complete Profile 1.0 opcode list, operands, stack effects, and control flow.
+- "The verifier must reject", lines 118-129:
+  invalid branches, stack heights, code ranges, and fall-through.
+- "Stack-height analysis", lines 131-133:
+  Function entry height zero, join height equality, terminal no-successor
+  behavior.
+
+ADR-013 does not specify Unit root height or Unit end-of-stream fallthrough.
+
+## 16. Implementation dependency order
 
 The following decisions must be resolved before serializer/parser
 implementation:
@@ -252,7 +289,7 @@ implementation:
 
 Runtime implementation is a separate later authorization.
 
-## 15. Specification vs implementation boundary
+## 17. Specification vs implementation boundary
 
 Specification approval and implementation authorization are separate. This
 revision does not approve an ADR, does not authorize Phase 4, and changes no
