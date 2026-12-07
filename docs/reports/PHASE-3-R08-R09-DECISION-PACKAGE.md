@@ -2,15 +2,15 @@
 
 **Status:** `READY_FOR_MAINTAINER_REVIEW`
 **Scope:** Normative specification review only; no implementation authorization
-**Revision:** 3.0
+**Revision:** 3.1
 
 ## 1. Canonical manifest
 
 | Deliverable | Revision | Authority |
 |---|---|---|
-| `docs/specs/SPEC-BYTECODE-RESOURCE-LIMITS.md` | 1.1 | Canonical R-08 specification |
-| `docs/specs/SPEC-SERIALIZED-CODE.md` | 1.1 | Canonical R-09 specification |
-| `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md` | 3.0 | This decision package |
+| `docs/specs/SPEC-BYTECODE-RESOURCE-LIMITS.md` | 1.2 | Canonical R-08 specification |
+| `docs/specs/SPEC-SERIALIZED-CODE.md` | 1.2 | Canonical R-09 specification |
+| `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md` | 3.1 | This decision package |
 
 The files in `docs/proposals/` are historical references only and must not
 be treated as authoritative.
@@ -32,13 +32,14 @@ be treated as authoritative.
 |---|---|---|---|
 | 256 parameter limit | `RECOMMENDED_FOR_APPROVAL` | Approve 256 parameters per Function and 256-call argc. | Retain as a proposed limit until explicit approval. |
 | Numeric static limits | `RECOMMENDED_FOR_APPROVAL` | Approve Unit, Function, instruction, pool, slot, stack, branch, and work budgets. | No numeric proposal is approved; benchmark evidence is required. |
-| Verifier work bound | `UNRESOLVED` | Fixed accepted-state/worklist values or derived formula. | Use `<= I` accepted states and `<= 1 + 2I` successor insertions until evidence exists. |
+| Verifier work bound | `BLOCKED_BY_MISSING_EVIDENCE` | Fixed accepted-state and fixed worklist limits. | Use accepted states <= I and queue insertions <= accepted states; processing <= accepted states; successor attempts <= 2I. No fixed worklist limit is retained. |
 | CONS float policy | `UNRESOLVED` | Infinity and signed-zero behavior. | Finite and signed zero proposed valid; +/− infinity unresolved and proposed reject; NaN reject. |
 | CONS/SYMB canonical format | `RECOMMENDED_FOR_APPROVAL` | Exact record, ordering, identity, and length rules. | Approve only after the explicit format review. |
 | FUNC layout | `RECOMMENDED_FOR_APPROVAL` | 32-byte header, 40-byte descriptors, 8-byte parameters, 4-byte Slots. | Candidate layout in the canonical serialized spec; no approval until maintainer review. |
 | Array and expression defaults | `UNRESOLVED` | Are array and other PHP constant-expression defaults in Profile 1.0? | Exclude them; no array constant format is added. |
 | Entry selection | `UNRESOLVED` | No-entry, multiple-entry, internal selection, and authorized selector. | External loader policy remains separate from serialization. |
 | Function registration | `UNRESOLVED` | Package eager/Unit initialized, duplicates, cross-Unit calls, conditionals, serialization order. | Package eager is a recommendation only. |
+| Duplicate FUNC descriptor identity | `RECOMMENDED_FOR_APPROVAL` | Reject multiple descriptors for the same canonical Function identity. | Duplicate SYMB category-1 records reject; duplicate descriptors remain proposed. |
 | Unit fallthrough | `UNRESOLVED` | Normal termination, implicit HALT, or empty/declaration-only only. | Keep open; ADR-013 does not settle it. |
 | Dynamic callable/method support | `UNRESOLVED` | Whether to add support in a later profile. | Profile 1.0 rejects METHOD_CALL and dynamic callable identities. |
 
@@ -77,6 +78,8 @@ Every item in this package uses one of:
 - NaN rejection.
 - Package-eager registration as a recommendation only.
 - Entry-eligible CODE flag with external loader selection.
+- Duplicate canonical identities in multiple FUNC descriptors may be rejected
+  only after explicit maintainer approval.
 
 ### Unresolved
 
@@ -89,12 +92,15 @@ Every item in this package uses one of:
 - Exact benchmark-derived resource thresholds.
 - Whether a fixed package instruction count and fixed accepted-state count are
   independent or derived bounds.
+- Exact non-ASCII PHP Function and Variable identifier grammar.
+- Unit initial operand-stack height if ADR-013 is not sufficient authority.
 
 ### Blocked by missing evidence
 
 - Promotion of numeric static limits to normative status.
 - Promotion of finite/signed-zero float proposals to approved status.
 - Fixture results labeled compiler-generated until compiler evidence exists.
+- Fixed accepted-state and worklist benchmark thresholds.
 
 ## 6. Entry selection
 
@@ -119,6 +125,10 @@ The unresolved contract is:
 - Whether Unit serialization order affects registration.
 
 Package-eager registration remains a recommendation, not accepted behavior.
+Duplicate SYMB category-1 records reject because canonical SYMB records cannot
+contain duplicate identities. Multiple FUNC descriptors referring to the same
+canonical identity are a separate recommendation: reject only if the
+maintainer approves that rule.
 
 ## 8. Unit fallthrough
 
@@ -146,9 +156,16 @@ Validation uses two bounded passes:
 2. Resolve cross-section references and verify layouts, counts, limits,
    instruction boundaries, control flow, and all invariants.
 
-The fixed old worklist values are removed. The derived recommended procedure
-is at most `I` accepted states and `1 + 2I` successor insertions, with `I`
-package instruction boundaries.
+The fixed old worklist values are removed. For package
+`instructionBoundaryCount = I`:
+
+- `acceptedStateCount <= I`
+- `queueInsertionCount <= acceptedStateCount`
+- `processingStepCount <= acceptedStateCount`
+- `successorEdgeAttemptCount <= 2I`
+
+The factor two derives from `JUMP_IF_FALSE`, the only ADR-013 branch opcode
+with two successors. A state is not reinserted or reprocessed after acceptance.
 
 ## 11. Empty Unit and compiler compatibility
 

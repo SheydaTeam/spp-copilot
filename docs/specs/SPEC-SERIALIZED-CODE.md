@@ -1,7 +1,7 @@
 # SPP Serialized CONS, SYMB, FUNC, and CODE Specification
 
 **Status:** `RECOMMENDED_FOR_APPROVAL`; draft, not accepted
-**Revision:** 1.1
+**Revision:** 1.2
 **Profile:** Profile 1.0
 
 ## 1. Scope
@@ -149,23 +149,40 @@ Symbol indexes are implicit record ordinals starting at zero.
 
 Function names:
 
-- Store the fully qualified canonical PHP function name with no leading
-  namespace separator.
-- For duplicate identity comparison, ASCII letters are case-insensitive;
-  non-ASCII bytes are compared exactly.
-- No Unicode normalization or case folding is performed.
-- Names are valid raw canonical text, 1-255 bytes, contain no whitespace,
-  namespace separator at the start, or dynamic-call syntax.
-- Duplicate canonical Function identities reject.
-- Deterministic sorting uses category 1, canonical name bytes. The sort key
-  does not apply ASCII case folding; identity canonicalization must already
-  produce the canonical lowercase-ASCII form for ASCII letters.
+- An encoder may normalize ASCII uppercase `A-Z` to lowercase `a-z`.
+- The parser must reject any stored ASCII uppercase `A-Z` in a canonical
+  Function identity; it is not canonical storage.
+- Identity comparison folds ASCII letters only. Folded comparison does not
+  case-fold non-ASCII bytes.
+- Non-ASCII bytes are compared exactly after the parser verifies the complete
+  name is valid UTF-8. No Unicode normalization, NFC/NFD conversion, or Unicode
+  case-folding is performed.
+- The exact PHP identifier grammar for non-ASCII function-name segments is not
+  established by the current approved subset. Its acceptance is therefore
+  **UNRESOLVED**; the parser shall not infer a broader PHP identifier grammar.
+- A canonical name contains no leading `\`, no whitespace, no control byte,
+  no `/`, no `.`, no dynamic-call syntax, and no empty namespace segment.
+- Namespace separators are exactly `\`, and `\\` is forbidden except as the
+  separator between nonempty namespace or function-name segments.
+- The exact valid segment grammar is unresolved; a proposed Profile 1.0 parser
+  may restrict names to canonical UTF-8 bytes with separators in those
+  positions and with no forbidden byte. This restriction is not approved.
+- Names are 1-255 bytes.
+- Duplicate duplicate SYMB category-1 records reject. Duplicate canonical
+  Function identities in multiple FUNC descriptors are
+  `RECOMMENDED_FOR_APPROVAL` for rejection; this is not yet maintainer-approved.
+- Deterministic sorting uses category 1, then exact canonical name bytes.
 
 Variable names:
 
-- Exact PHP variable text, including leading `$`.
+- The canonical name is exact PHP variable text, including leading `$`.
 - Comparison and sorting are byte-exact and case-sensitive.
+- Variable identities require valid UTF-8 for the complete text.
+- No Unicode normalization or case folding is performed.
 - Names are 1-255 bytes.
+- The exact PHP grammar for non-ASCII variable identifiers is unresolved.
+- Reject `$` or namespace/dynamic syntax within the identifier, `{`, `}`, `[`,
+  `]`, whitespace, control bytes, `/`, `\`, and a NUL byte.
 - Variable-variable syntax reject.
 
 Source paths:
@@ -176,6 +193,12 @@ Source paths:
 - The path is nonempty, has no absolute prefix, no `.` or `..` component,
   no empty component, and no trailing slash.
 - Backslash bytes and control characters reject.
+- Reject a drive-absolute form with either slash or backslash, including
+  `C:/...` and `C:\...`, even though backslash bytes are otherwise forbidden.
+- Reject UNC and device-path forms: `//server/share`, `\\server\share`,
+  `\\?\...`, and `\\.\...`.
+- Reject a colon in the first path component when it would encode a drive
+  specification.
 - Duplicate canonical paths reject.
 - Sorting is exact normalized UTF-8 bytes.
 
@@ -267,12 +290,24 @@ The range for Function `i` is:
 - slots: `[firstFunctionSlotTableIndex, firstFunctionSlotTableIndex +
   functionSlotCount)`
 
-For zero counts, the corresponding first index may be `0xffff` or the first
-following ordinal? The zero-count canonical rule is: for `totalParameterCount
-== 0`, `firstParameterRecordIndex == 0`; for `functionSlotCount == 0`,
-`firstFunctionSlotTableIndex == 0` if no global preceding slots; otherwise it
-equals the next slot ordinal. A descriptor with count zero shall not have a
-range containing records.
+For zero counts, the descriptor sets the first index to the current cursor.
+The range length is zero, so the cursor does not advance and no record is
+claimed.
+
+The parser shall execute this deterministic cursor algorithm:
+
+1. Set `parameterCursor = 0`.
+2. Process descriptors in ascending `functionIndex`.
+3. Set `firstParameterRecordIndex = parameterCursor`.
+4. Advance `parameterCursor` by `totalParameterCount`.
+5. Set `slotCursor = 0`.
+6. Process descriptors in ascending `functionIndex`.
+7. Set `firstFunctionSlotTableIndex = slotCursor`.
+8. Advance `slotCursor` by `functionSlotCount`.
+
+At the end, `parameterCursor` must equal `aggregateParameterCount` and
+`slotCursor` must equal `aggregateFunctionSlotCount`. Every descriptor range
+is contiguous and non-overlapping. Zero-count ranges claim no records.
 
 ### Parameter record
 
@@ -288,9 +323,11 @@ Exactly 8 bytes:
 - Required parameters precede optional parameters.
 - `requiredParameterCount <= totalParameterCount`.
 - Optional defaults refer only to canonical null/bool/int64/float64/string
-  CONS records in Profile 1.0.
+  CONS records. This scalar/null value-domain restriction is a proposed
+  Profile 1.0 rule, not a consequence already approved by D-03.
 - Array defaults and other PHP constant-expression defaults are excluded
-  unless and until a separate format decision is approved.
+  by this proposal. That exclusion remains open for maintainer approval;
+  no array or expression record is defined and D-03 does not approve one.
 - NaN CONS references reject.
 - Maximum 256 parameters per Function is `RECOMMENDED_FOR_APPROVAL`, not
   approved.
@@ -322,7 +359,11 @@ Zero slots are valid. There is no separate per-Function slot sentinel.
   `[functionSlotTableOffset, sectionLength)`.
 - Reject trailing bytes.
 - Reject invalid SYMB categories, duplicate identities, invalid owner Units,
-  missing stream mappings, and duplicate Function identities.
+  missing stream mappings, and duplicate SYMB category-1 records.
+- Multiple FUNC descriptors with the same canonical Function identity
+  may be rejected only as a `RECOMMENDED_FOR_APPROVAL` rule; the
+  `UNRESOLVED` Decision Package status for registration duplicates does not
+  authorize such rejection without explicit maintainer approval.
 - Reject aggregate parameter or Local Slot overflow.
 
 ## 6. CODE
@@ -401,12 +442,53 @@ padding or unaccounted gaps are permitted. Unit code length may be zero.
 Function code length must be at least one.
 
 Multiple zero-length Unit streams may share the same cursor. `tableEnd` is
-the exact end of all canonical tables. Every non-empty range starts at or
-after `tableEnd`, ends before or at `sectionLength`, and does not overlap
-another range or table.
+the exact end of all canonical tables.
+
+The layout cursor algorithm is:
+
+1. With checked arithmetic, compute
+   `tableEnd = 32 + (32 * unitCount) + (32 * functionStreamCount)
+   + (4 * aggregateUnitSlotCount)`.
+2. Reject overflow and reject `tableEnd > declaredSectionLength`.
+3. Set `tableCursor = 32 + (32 * unitCount) + (32 * functionStreamCount)`.
+4. Process Unit Local Slot tables in Unit ID order:
+   - Count zero: `unitSlotTableOffset == 0xffffffff` and consume zero bytes.
+   - Count nonzero: the Unit record offset must equal `tableCursor`;
+     consume exactly `4 * slotCount` and advance `tableCursor`.
+5. After all Unit Local Slot tables, require `tableCursor == tableEnd`.
+6. Set `codeCursor = tableEnd`.
+7. Process Unit code streams in Unit ID order:
+   - Count `length == 0`: offset must equal `codeCursor`, consume zero bytes,
+     and do not advance `codeCursor`.
+   - Count `length > 0`: offset must equal `codeCursor`, consume exactly
+     `length`, and advance `codeCursor`.
+8. Process Function streams in stream-index order:
+   - Require `codeLength > 0`.
+   - Offset must equal `codeCursor`, consume exactly `codeLength`, and advance
+     `codeCursor`.
+9. Require `codeCursor == declaredSectionLength`.
+
+All arithmetic is checked before use. The final cursor equality proves that
+there are no hidden payloads or trailing bytes. The cursor/order rules prove
+no gaps, overlaps, or padding in the canonical layout. `tableEnd` also proves
+that every Unit Slot table is inside the table area.
 
 Branch operands are stream-relative and targets must remain in the owning
 stream.
+
+### Section-presence invariant
+
+- If `functionStreamCount == 0`, FUNC must be absent.
+- If `functionStreamCount > 0`, FUNC must be present.
+- If FUNC is present, its descriptor count must equal CODE
+  `functionStreamCount`.
+- Every FUNC descriptor must map to exactly one CODE Function Stream.
+- Every CODE Function Stream must map to exactly one FUNC descriptor.
+- Stream/descriptor indexes, owner Unit IDs, and stream ownership must agree.
+
+The current container format exposes no conflict with this invariant:
+section presence is determinable from the CODE stream count, and FUNC
+descriptor count is part of its own fixed header.
 
 ## 7. Instructions
 
@@ -422,7 +504,33 @@ stream.
 - HALT is permitted only in a Unit stream.
 - Unit fallthrough semantics are unresolved below.
 
-## 8. Static Function Call arity
+## 8. Static verification roots
+
+Static verification is stream-based and independent of Runtime Entry Selection.
+The verifier shall:
+
+- Decode and independently verify every non-empty Unit stream.
+- Decode and independently verify every Function stream.
+- Start each non-empty Unit stream at stream offset zero.
+- Start each Function stream at stream offset zero with stack height zero,
+  because ADR-013 establishes the Function entry height.
+- Apply a proposed initial stack height of zero to Unit streams. ADR-013 does
+  not explicitly establish a Top-Level Unit root height, so this rule remains
+  `RECOMMENDED_FOR_APPROVAL`, not an approved consequence.
+- Create no verifier state for a zero-length Unit stream.
+- Reject unreachable instructions within each independently verified stream.
+- Reject a branch that leaves the owner stream.
+
+Entry flags, entry-eligible Unit counts, and any external loader selection do
+not remove any Unit or Function stream from static verification coverage.
+
+For each stream, reaching the next instruction boundary is ordinary
+fallthrough. Reaching the final offset of a Unit stream is an unresolved
+Unit-termination semantic and does not imply an implicit HALT. Reaching the
+end of a Function stream is invalid by the existing ADR-013 fall-through
+rule; a Function must terminate by `RETURN` or `THROW`.
+
+## 9. Static Function Call arity
 
 For every statically resolved Function Call, the call operand must resolve to
 exactly one valid descriptor and stream:
@@ -438,7 +546,7 @@ Also reject:
 
 There is no dynamic callable support in Profile 1.0.
 
-## 9. Forward-reference validation
+## 10. Forward-reference validation
 
 Parsing is bounded to two explicit passes. It performs no recursive record
 parsing.
@@ -479,7 +587,7 @@ heights, unreachable code, and terminal instructions.
 Parsing stops deterministically at the first invariant breach; it may not
 retry with unbounded work.
 
-## 10. Cross-section reference table
+## 11. Cross-section reference table
 
 | Source | Reference | Destination | Validation |
 |---|---|---|---|
@@ -496,7 +604,7 @@ retry with unbounded work.
 | CODE | METHOD_CALL | None | Reject Profile 1.0 |
 | CODE | stream | FUNC descriptor | Exactly one-to-one |
 
-## 11. Empty and declaration-only Units
+## 12. Empty and declaration-only Units
 
 - A zero-length Unit stream is allowed only for an empty or declaration-only
   Unit.
@@ -511,7 +619,7 @@ retry with unbounded work.
 - No golden fixture should be described as compiler-generated unless compiler
   evidence proves the exact bytes and source shape.
 
-## 12. Entry selection and fallthrough
+## 13. Entry selection and fallthrough
 
 Entry selection is `UNRESOLVED`:
 
@@ -528,8 +636,15 @@ Unit fallthrough is `UNRESOLVED`:
 - Whether it is permitted only for empty or declaration-only Units.
 
 ADR-013 does not settle Unit fallthrough.
+Ordinary fallthrough to the next instruction boundary is not the same as
+branching beyond an owner stream: the former follows the next instruction,
+while the latter is invalid unless it reaches the stream end in a Unit.
+An instruction at a terminal opcode is terminal and has no successor.
+An empty Unit has no instruction boundary and no verifier state.
+A HALT-only Unit has one terminal opcode.
+This specification does not infer that end-of-Unit means HALT.
 
-## 13. Function registration
+## 14. Function registration
 
 Function registration is `UNRESOLVED`:
 
@@ -541,13 +656,13 @@ Function registration is `UNRESOLVED`:
 
 Package-eager registration is a recommendation only, not approved behavior.
 
-## 14. Unsupported features
+## 15. Unsupported features
 
 CLAS, EXCP, IMPT, executable METHOD_CALL, and dynamic callable support reject
 in Profile 1.0. SMAP is deferred. Unknown optional sections remain container
 data and do not enable executable behavior.
 
-## 15. Golden fixture matrix
+## 16. Golden fixture matrix
 
 | ID | Fixture | Result |
 |---|---|---|
@@ -556,7 +671,7 @@ data and do not enable executable behavior.
 | G-03 | Multiple Units | Proposed valid |
 | G-04 | Multiple Units with Functions | Proposed valid |
 | G-05 | Duplicate Unit source identity | Reject |
-| G-06 | Duplicate Function identity | Reject |
+| G-06 | Duplicate FUNC descriptor identity | `RECOMMENDED_FOR_APPROVAL`: reject duplicate canonical identities |
 | G-07 | Required parameters | Proposed valid |
 | G-08 | Required plus optional parameters | Proposed valid |
 | G-09 | Missing required call argument | Reject |

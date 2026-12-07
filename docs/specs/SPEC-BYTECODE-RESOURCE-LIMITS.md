@@ -2,7 +2,7 @@
 
 **Status:** `RECOMMENDED_FOR_APPROVAL` for open limits; no Runtime implementation
 **Format:** SPB 1.0 bytecode profile
-**Revision:** 1.1
+**Revision:** 1.2
 
 ## 1. Scope and authority
 
@@ -49,11 +49,12 @@ because it appears here.
 | Instructions per Unit | 262,144 | Shared verifier | At least one byte per instruction |
 | Instructions per Function | 262,144 | Shared verifier | At least one byte per instruction |
 | Instructions per package | 1,000,000 | Shared verifier | Sum of decoded instruction boundaries |
-| Branch targets per package | 262,144 | Shared verifier | One package-wide target-use set |
+| Branch target uses per package | 262,144 | Shared verifier | Count every JUMP/JUMP_IF_FALSE operand |
 | Static operand-stack depth | 1,024 values | Shared verifier | A single fixed-height integer per accepted state |
-| Unique accepted verifier states | 1,000,000 | Shared verifier | Package-wide accepted state map; proposed, benchmark unresolved |
-| Worklist insertions | 1 successor edge budget derived from the state bound | Shared verifier | State or successor-edge semantics explicitly defined below |
-| Worklist processing steps | Unique-state budget or 1,000,000 while proposed | Shared verifier | Exactly one accepted state per processing step |
+| Unique accepted verifier states | 1,000,000 | Shared verifier | Proposed fixed package bound; benchmark evidence unresolved |
+| Queue insertion count | Fixed limit unresolved | Shared verifier | Derive from accepted state count; fixed limit not approved |
+| Successor edge attempt count | Fixed limit unresolved | Shared verifier | Derive from instruction count and opcode successor maxima |
+| Processing steps | Fixed limit unresolved | Shared verifier | Exactly one step per accepted/dequeued state |
 
 ## 4. Constant and symbol byte accounting
 
@@ -107,49 +108,85 @@ accounting categories. Serialized bytes are not PHP Runtime memory.
 
 ## 6. Worklist accounting
 
-A verifier state has identity
-`(ownerStreamKind, ownerIndex, streamOffset, stackHeight)`.
-The owner stream kind is Unit or Function; ownerIndex is the Unit ID or
-contiguous Function stream index.
+`instructionBoundaryCount` is the total number of decoded instruction
+boundaries in all non-empty Unit and Function streams. It excludes zero-length
+Unit streams and does not include operand bytes.
 
-The procedure is:
+The preferred state identity is
+`(ownerStreamKind, ownerIndex, streamOffset)`.
+Each such key stores one accepted `stackHeight`. The state tuple
+`(ownerStreamKind, ownerIndex, streamOffset, stackHeight)` is the accepted
+verifier state. A conflicting second stack height at an existing boundary
+rejects the stream.
 
-1. Decode and register every instruction boundary for every stream.
-2. Create the initial state for every valid entry root at stream offset zero
-   and height zero.
-3. On scheduling a successor:
-   - if no state with that tuple exists and the height does not conflict with
-     an already accepted state at that boundary, accept and insert the state;
-   - if the exact tuple exists, perform no insertion and do not reprocess it;
-   - if a different height exists at the same owner and offset, reject the
-     join as an inconsistent stack height.
-4. Dequeue and process each accepted state exactly once.
-5. Terminal instructions add no successor. Conditional instructions add at
-   most two successor edges. Nonterminal unconditional instructions add at
-   most one.
+- `acceptedStateCount`: accepted unique
+  `(ownerStreamKind, ownerIndex, streamOffset, stackHeight)` tuples.
+- `queueInsertionCount`: accepted states inserted into the worklist. Initial
+  roots and newly accepted successor states are inserted once. A duplicate or
+  already accepted state is never inserted again.
+- `successorEdgeAttemptCount`: every successor edge produced or attempted from
+  a processed instruction, including an edge to an already accepted state.
+- `processingStepCount`: accepted states dequeued and processed exactly once.
 
-“Worklist insertion” counts successor-edge insertions of accepted states. It
-does not count initial root creation or duplicate/conflicting successor
-attempts. “Worklist processing” counts dequeued accepted states. With package
-instruction-boundary count `I`, at most `I` accepted states can exist because
-one tuple has at most one accepted height per owner stream offset, and at most
-`2I` successor edges can point to accepted states. Including initial roots:
+The relationships are:
 
-- accepted states: `<= I`
-- worklist insertions: `<= 1 + 2I` (counting initial state insertions)
-- processing steps: `<= I` accepted states
+- `acceptedStateCount <= instructionBoundaryCount`.
+- `queueInsertionCount <= acceptedStateCount`.
+- `processingStepCount <= acceptedStateCount`.
+- `successorEdgeAttemptCount <= maximumSuccessorsPerInstruction *
+  instructionBoundaryCount`.
 
-A fixed worklist insertion and processing limit is **UNRESOLVED** and is not
-retained. A defensible alternative is a derived bound of `1 + 2I`, with
-`I <= 1,000,000`, while benchmark evidence is missing for a promoted fixed
-bound. The proposed 1,000,000 accepted-state bound must not be confused with
-the successor-edge bound.
+Actual successor maxima follow ADR-013:
+
+- `JUMP` has one successor and no fall-through.
+- `JUMP_IF_FALSE` has two successors: the target and the following boundary.
+- `NOP`, `CONST`, `LOCAL_GET`, `LOCAL_SET`, `DUP`, `POP`, arithmetic,
+  comparison, and `FUNCTION_CALL` instructions that do not terminate have one
+  fall-through successor.
+- `RETURN`, `THROW`, and `HALT` have zero successors.
+
+Therefore `maximumSuccessorsPerInstruction = 2` for the approved opcode
+profile. This produces
+`successorEdgeAttemptCount <= 2 * instructionBoundaryCount`.
+
+### Verifier roots
+
+Static verification roots are independent of Runtime Entry Selection:
+
+- Every non-empty Unit stream is a separate verification root at stream offset
+  zero. The proposed initial root stack height is zero.
+- Every Function stream is a separate verification root at stream offset zero
+  with stack height zero, as established by ADR-013.
+- Every zero-length Unit stream contributes no verifier root and no accepted
+  state.
+- The zero-length Unit stream is structurally valid only as an empty or
+  declaration-only Unit; no state is scheduled outside the boundary map.
+
+The Unit initial stack-height rule is a recommendation because ADR-013 does
+not explicitly state a Top-Level Unit root height. If it is not approved, that
+item remains unresolved and the Unit-root rule must not be promoted to
+normative status.
+
+Unreachable detection is stream-local: after independently processing every
+non-empty Unit and Function root, every instruction boundary in that stream
+must be reachable from that owner's root. Runtime entry eligibility does not
+reduce this coverage.
+
+A fixed `unique accepted state` limit of 1,000,000 remains proposed and
+**BLOCKED_BY_MISSING_EVIDENCE**. No fixed queue-insertion or processing limit
+is retained: queue insertions are derived from accepted states and processing
+steps equal queued accepted states. The Decision Package uses the same
+classification and formula.
 
 ## 7. Branch-target limit
 
-A package-wide independent `branchTargetCount` is maintained by the verifier.
-Every JUMP or JUMP_IF_FALSE operand is one branch-target use. The proposed
-maximum is 262,144. It is not derived from only one stream maximum.
+A package-wide independent `branchTargetUseCount` is maintained by the verifier.
+Every JUMP or JUMP_IF_FALSE operand is counted exactly once, including
+multiple operands that point to the same instruction boundary. This counter
+is not a deduplicated set. A separate deduplicated set may exist for storage
+or analysis only if its purpose is stated independently.
+The proposed maximum is 262,144 and remains
+`RECOMMENDED_FOR_APPROVAL`, not maintainer-approved.
 
 A target must be an instruction boundary in the same Unit or Function stream.
 Cross-stream targets are rejected.
@@ -183,7 +220,7 @@ Implementations must test each maximum and maximum plus one:
 - 65,536/65,537 constants and symbols.
 - 256/257 parameters.
 - 1,024/1,025 static stack heights.
-- 262,144/262,145 branch target uses.
+- 262,144/262,145 `branchTargetUseCount` values.
 - 1,000,000/1,000,001 unique accepted states.
 - Derived worklist insertion and processing overflow.
 - Aggregate Local Slot, parameter, symbol, and constant overflow.
