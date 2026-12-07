@@ -1,12 +1,13 @@
 # Phase 3 R-09 Canonical Wire Format Decision Package
 
 - **Status:** `READY_FOR_MAINTAINER_REVIEW`
-- **Document revision:** 1.1
+- **Project status:** `PHASE_3_BLOCKED`
+- **Document revision:** 1.2
 - **Prepared:** 2026-12-07
-- **Repository snapshot reviewed:** `d2d1a3d0975908310eaea32ec30ee2014f4355e4`
+- **Repository snapshot reviewed:** `8d51bcf3c190723a50717f31cb801813b02a7386`
 - **Phase 3 implementation authorization:** NOT GRANTED
 - **Phase 4 authorization:** NOT GRANTED
-- **Individually answerable decisions:** 43
+- **Individually answerable decisions:** 44
 
 This package separates accepted requirements from candidate wire rules and
 unresolved semantics. Recommendations below are not decisions. R-09 Revision
@@ -80,7 +81,25 @@ distinction; do not modify ADR-001 here.
 | D-03 | Required and trailing constant-default optional parameters are supported; variadic, reference, named, and unpacked arguments are not. | Which constant values are allowed as defaults in Profile 1.0. |
 | D-04 | CONS, SYMB, FUNC, and CODE are coordinated formats. | Exact candidate field layouts or canonical encodings. |
 | D-05 | Maximum complete CODE Section size is 16 MiB. | Any other R-08 numeric limit. |
-| D-06 | U32 CODE offsets, stream-relative branches, four-byte Slot records, parameter-to-slot ordinal mapping, `ownerUnitId`, `sourceSymbolIndex`, and no unaccounted CODE gaps. | Other candidate format details or unresolved Unit semantics. |
+| D-06 | “Binary consistency includes U32 CODE offsets, stream-relative branches, 4-byte Slot records, parameter-to-slot ordinal mapping, ownerUnitId, sourceSymbolIndex, and no unaccounted CODE gaps.” The accepted inventory also lists raw PHP string bytes and deterministic Unit IDs. | The precise CODE-offset base; Slot payload type; no-padding/no-overlap/no-trailing rules; duplicate-metadata rule; exact table order and cursor equations. |
+
+The accepted D-06 wording was checked directly at
+`docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:27`; its additional approved
+inventory is at line 76. The exact-item classification is:
+
+| D-06 item under review | Exact accepted evidence | Classification boundary |
+|---|---|---|
+| U32 CODE offsets | D-06 says “U32 CODE offsets” (`docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:27`) | U32 width for CODE offset fields is `MAINTAINER_APPROVED`; the offset base is not separately named there |
+| CODE-relative offsets | Not stated with this exact base in D-06 | Candidate base remains `RECOMMENDED_FOR_APPROVAL` absent another accepted source |
+| Stream-relative branches | D-06 says “stream-relative branches”; ADR-013 scopes branch offsets to the containing Function code stream (`docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:27`; `docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:39-43`) | Stream-relative basis is `MAINTAINER_APPROVED`; do not extend other Function verifier rules to Units by implication |
+| No cross-stream branches | ADR-013 requires targets within the containing Function code stream and rejects branches outside code (`docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:39-43,118-129`); D-06 approves stream-relative branch offsets (`docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:27`) | Same-Function-stream confinement is `MAINTAINER_APPROVED`; no additional Unit CFG semantics are inferred |
+| Four-byte Local Slot record | D-06 says “4-byte Slot records” (`docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:27`) | Record width is `MAINTAINER_APPROVED`; the SYMB category/index payload is not specified by that sentence |
+| Parameter-to-slot ordinal mapping | D-06 says “parameter-to-slot ordinal mapping” (`docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:27`) | Mapping is `MAINTAINER_APPROVED` |
+| `ownerUnitId`, `sourceSymbolIndex` | Both names appear in D-06 (`docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:27`) | These field/invariant identities are `MAINTAINER_APPROVED`; exact record layout and category rules are not implied |
+| Raw PHP string bytes and deterministic Unit IDs | D-06 additional approved inventory (`docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:76`) | Approved as listed; unrelated to the CODE table cursor rules |
+| No unaccounted CODE gaps | D-06 says “no unaccounted CODE gaps” (`docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:27`) | No unaccounted gaps are `MAINTAINER_APPROVED`; “no padding” is not the literal accepted wording |
+| No duplicate metadata | Not named by D-06 at lines 27 or 76 | No duplicate-metadata rule is approved by D-06 |
+| No overlap, no trailing bytes, exact table order/cursor equations | Not named by D-06 at lines 27 or 76 | Candidate-only unless independently approved elsewhere |
 
 References: accepted decisions and the separate status inventory are in
 `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:18-57,59-112`; accepted
@@ -363,24 +382,31 @@ serialization; C — request another explicit compiler-pool policy.
 
 **Consequences:** Binary/canonical: A emits one index per identity and B
 rejects duplicate source values; cross-Section: A requires complete index
-remapping across CONS references; static: all operands/default references
-must remain valid; Runtime: no value behavior changes.
+remapping across every affected reference, including bytecode operands and
+parameter-default references; static: all operands/default references must
+remain valid; Runtime: no value behavior changes.
 
-**Parser / Serializer / Verifier:** Parser always rejects duplicate encoded
-records under C-04; serializer applies A or B before writing bytes; verifier
-uses the remapped, unique indexes.
+**Parser / Serializer / Verifier:** Parser rejects duplicate encoded records
+if C-04's candidate canonical-format rule is approved; that parser rule is
+separate from this compiler-pool decision. Serializer applies A or B before
+writing bytes; verifier uses the resulting indexes.
 
-**Identity requirement:** Define semantic identity only after selecting the
-canonical type and payload bytes. Do not use PHP loose equality. Signed zero
-and all float edge cases follow C-05–C-07: if the selected format preserves
-distinct bytes, those values are distinct identities; any normalization must
-be explicitly selected before identity is computed.
+**Identity requirement:** If interning is selected, define a key from the
+selected canonical constant type and its exact canonical payload bytes, never
+PHP loose equality. Apply that relation to every selected encoding: null and
+Boolean payloads; signed-integer bytes; raw string bytes without text
+normalization; and binary64 bytes. Positive and negative zero are distinct if
+C-05 preserves their distinct encodings, and may merge only if an approved
+normalization makes their canonical bytes identical. If infinity is accepted,
+use its selected exact bytes; if NaN is supported, it needs one selected
+canonical encoding before it can have a deterministic identity. Compiler
+interning must remap every affected operand and parameter-default reference
+consistently.
 
-**Recommended option:** A, provided index remapping is complete and
-byte-identity follows the approved encoding.
+**Option status:** Neither compiler behavior is selected or approved.
 
-**Rationale:** Interning avoids redundant pool records while retaining a
-deterministic byte identity; this remains a recommendation.
+**Rationale:** Both interning with complete remapping and pre-serialization
+rejection can be deterministic; the maintainer must choose.
 
 **Remains unresolved:** The maintainer's choice between interning and
 pre-serialization rejection, and the float encoding decisions that feed
@@ -499,17 +525,19 @@ independently of serialized constants.
 
 **Current classification:** `UNRESOLVED`
 
-**Priority:** `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` for the CONS pool/use-site
-expressiveness boundary; the exact default type set is F-05.
+**Priority:** `BLOCKS_STATIC_VALIDATION` for parameter-default reference
+validation only. It does not block CONS binary framing or record parsing; the
+exact default type set is F-05.
 
 **Candidate references:** D-03 at
 `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:24`; candidate default
 references `docs/specs/SPEC-SERIALIZED-CODE.md:406-435`.
 
 **Candidate rule:** Decide whether CONS pool expressiveness is independent of
-parameter-default eligibility. Option A keeps the candidate CONS type
-inventory independent and lets a separate decision constrain defaults.
-This card does not select the exact allowed default types.
+parameter-default eligibility. CONS framing and record parsing can be
+specified independently; this card determines whether a structurally valid
+CONS value may be restricted by its parameter-default use site. F-05 alone
+selects the exact allowed default types.
 
 **Why:** A constant may be a valid `CONST` operand while still being
 ineligible as a parameter default.
@@ -518,14 +546,17 @@ ineligible as a parameter default.
 eligibility; B — constrain the pool itself to exactly the types approved for
 defaults; C — request another explicit relationship.
 
-**Consequences:** Binary/canonical: A does not alter CONS encoding; cross:
-F-05 alone defines which in-range CONS types may be referenced as defaults;
-static: D-03 remains unchanged; Runtime: no dynamic default evaluation is
-implied.
+**Consequences:** Binary/canonical: neither choice changes CONS record
+framing; cross: F-05 selects the default-eligible types in the relationship
+chosen here; static: a structurally valid CONS value can still be an invalid
+parameter-default reference, and validation of that use site waits on C-08
+and F-05; Runtime: no dynamic default evaluation is implied.
 
-**Parser / Serializer / Verifier:** Parser validates CONS independently and
-applies F-05 to default references; serializer follows both decisions;
-verifier checks parameter metadata and call arity.
+**Parser / Serializer / Verifier:** Parser checks CONS structure and record
+types independently, then distinguishes that result from cross-Section
+parameter-default eligibility; serializer follows C-08 and F-05; static
+validation checks default references against F-05 under the relationship
+selected by C-08.
 
 **Recommended option:** A; it separates constant-pool representation from
 the exact default subset decided by F-05.
@@ -568,10 +599,22 @@ aggregate record area; none is approved by D-01–D-06
 (`docs/specs/SPEC-BYTECODE-RESOURCE-LIMITS.md:39-64`).
 
 The candidate empty representation is a 32-byte header with zero records and
-zero record-area length. The outer SYMB Section remains required by ADR-001;
-an absent Section or zero-byte payload is not equivalent to this representation
-(`docs/architecture/ADR/ADR-001-SPB-HEADER.md:54-85`;
+zero record-area length. A header-only payload may be structurally valid under
+the candidate schema, subject to S-01 approval. The outer SYMB Section remains
+required by ADR-001; an absent Section or zero-byte payload is not equivalent
+to this representation (`docs/architecture/ADR/ADR-001-SPB-HEADER.md:54-85`;
 `docs/specs/SPEC-SERIALIZED-CODE.md:149-194`).
+
+Structural validity is distinct from package-level validity. Under the
+candidate cross-Section mapping, a CODE Unit that references a source-path
+symbol requires an in-range SYMB category-3 reference; if K-03 ultimately
+requires one or more Units and K-02 requires each Unit to have that valid
+source reference, an empty SYMB cannot satisfy those references. Candidate
+Function descriptors, parameters, and Slots may also require category-1 or
+category-2 entries when those features exist. Conversely, an empty SYMB pool
+does not by itself prove every package invalid: that conclusion depends on the
+approved Unit minimum, source-reference rule, present features, and their
+cross-Section references.
 
 ### 5.2 Identity categories
 
@@ -601,16 +644,18 @@ source-path ordering is a separate CODE candidate rule.
 **Candidate reference:** `docs/specs/SPEC-SERIALIZED-CODE.md:149-194`.
 
 **Candidate rule:** Approve the 32-byte header, 8-byte record prefix, category
-IDs, implicit ordinal indexes, exact length, and header-only empty pool.
+IDs, implicit ordinal indexes, exact length, and the candidate allowance for a
+header-only zero-record pool.
 **Why:** Header/table shape determines all symbol offsets and references.
 
 **Options:** A — approve candidate; B — specify exact field/record changes; C —
 replace the format.
 
-**Consequences:** Binary/canonical: one framing and empty-pool form; cross:
-ordinals are stable and an empty pool cannot satisfy Unit source, Function,
-parameter/Slot, or call references; static: categories constrain calls/locals;
-Runtime: none.
+**Consequences:** Binary/canonical: one framing and candidate empty-pool form;
+cross: a zero-record pool is structurally distinct from an absent Section, but
+cannot satisfy any required category/index reference; static: whether an empty
+pool makes a package invalid depends on K-02/K-03 and which Function/parameter/
+Slot features are present; Runtime: none.
 
 **Parser / Serializer / Verifier:** Parser validates records; serializer sorts
 and assigns ordinals; verifier consumes validated category/index pairs.
@@ -1098,7 +1143,7 @@ accepted CODE invariants D-05/D-06 at
 | 12 | Header size | 4 | U32BE `32` | `RECOMMENDED_FOR_APPROVAL` |
 | 16 | Unit count | 4 | U32BE | Candidate count; proposed cap unapproved |
 | 20 | Function Stream count | 4 | U32BE | Candidate count |
-| 24 | Total CODE length | 4 | U32BE; candidate requires exact payload length | U32 offset basis accepted; total-length field and exact-length rule are candidate details |
+| 24 | Total CODE length | 4 | U32BE; candidate requires exact payload length | Total-length field width and exact-length rule are candidate details |
 | 28 | Reserved | 4 | Zero | `RECOMMENDED_FOR_APPROVAL` |
 
 | Unit record offset | Field | Width | Encoding / candidate validation | Status |
@@ -1106,9 +1151,9 @@ accepted CODE invariants D-05/D-06 at
 | 0 | Unit ID | 4 | U32BE, contiguous; ordered by ID | D-01 multiple Units approved; assignment/order candidate |
 | 4 | Source symbol index | 4 | U32BE, SYMB category 3 | Field consistency approved by D-06; category/layout candidate |
 | 8 | Flags | 4 | U32BE; bit 0 entry eligible, other bits zero | `RECOMMENDED_FOR_APPROVAL` |
-| 12 | Unit Slot table offset | 4 | U32BE CODE-relative; `0xffffffff` if count zero | Offset basis approved; sentinel candidate |
+| 12 | Unit Slot table offset | 4 | U32BE; candidate base is CODE-relative; `0xffffffff` if count zero | U32 CODE-offset width accepted; CODE-relative base and sentinel are candidate details |
 | 16 | Unit Slot count | 4 | U32BE | Proposed limits unapproved |
-| 20 | Unit code offset | 4 | U32BE CODE-relative | Offset basis approved by D-06 |
+| 20 | Unit code offset | 4 | U32BE; candidate base is CODE-relative | U32 CODE-offset width accepted; base candidate |
 | 24 | Unit code length | 4 | U32BE | Candidate; zero length permitted subject to Unit decision |
 | 28 | Reserved | 4 | Zero | `RECOMMENDED_FOR_APPROVAL` |
 
@@ -1117,14 +1162,15 @@ accepted CODE invariants D-05/D-06 at
 | 0 | Stream index | 4 | U32BE contiguous from zero | `RECOMMENDED_FOR_APPROVAL` |
 | 4 | FUNC descriptor index | 4 | U32BE; one-to-one mapping | Coordination approved; exact index rule candidate |
 | 8 | Owner Unit ID | 4 | U32BE matching descriptor owner | Owner consistency approved by D-06; record candidate |
-| 12 | Code offset | 4 | U32BE relative to CODE beginning | U32 CODE offset basis approved |
+| 12 | Code offset | 4 | U32BE; candidate base is relative to CODE beginning | U32 CODE-offset width accepted; base candidate |
 | 16 | Code length | 4 | U32BE; candidate requires > 0 | `RECOMMENDED_FOR_APPROVAL` |
 | 20 | Reserved | 8 | Zero | `RECOMMENDED_FOR_APPROVAL` |
 | 28 | Reserved | 4 | Zero | `RECOMMENDED_FOR_APPROVAL` |
 
-Every Unit Local Slot record is exactly four bytes containing a SYMB
-category-2 index. This width is accepted by D-06; count/ordering/sentinel
-details remain subject to the candidate CODE rules.
+Every Unit Local Slot record is four bytes under D-06. The candidate meaning
+of those bytes as a SYMB category-2 index, and their count/ordering/sentinel
+details, remain `RECOMMENDED_FOR_APPROVAL`; D-06 accepts the width, not that
+payload interpretation.
 
 ### 7.2 Canonical layout and length equations
 
@@ -1150,12 +1196,12 @@ bytes. For positive count, each Unit table begins at the exact cursor and
 consumes `4*slotCount`. Unit code streams then consume exact lengths in Unit
 order; zero-length Units use the current cursor and do not advance it.
 Function streams follow and must each have positive length under the candidate.
-The accepted D-06 rule is that CODE has no **unaccounted** gaps. It does not,
-by itself, approve this exact contiguous cursor layout, prohibit every
-explicitly accounted padding region, or separately approve no-overlap and
-no-trailing-byte checks. Those are candidate rules and remain
-`RECOMMENDED_FOR_APPROVAL`; arithmetic must be checked. The maximum complete
-CODE Section size remains 16 MiB under D-05, separate from proposed
+D-06 explicitly requires no **unaccounted** CODE gaps. It does not explicitly
+say either that padding is permitted or that all padding is prohibited; do not
+infer either policy from that wording. The R-09 candidate's no-padding rule,
+exact contiguous cursor layout, no-overlap rule, and no-trailing-byte rule
+remain `RECOMMENDED_FOR_APPROVAL`; arithmetic must be checked. The maximum
+complete CODE Section size remains 16 MiB under D-05, separate from proposed
 per-stream/count caps.
 
 ### 7.3 CODE decision cards
@@ -1165,9 +1211,9 @@ per-stream/count caps.
 **Current classification:** `RECOMMENDED_FOR_APPROVAL`
 
 **Accepted sub-rules preserved:** D-05's maximum complete CODE Section size
-of 16 MiB; D-06's U32 CODE-offset basis and no-unaccounted-CODE-gap
-requirement. D-06 does not approve the candidate's exact cursor algorithm,
-padding policy, overlap rule, or trailing-byte rule.
+of 16 MiB; D-06's U32 CODE-offset field width and no-unaccounted-CODE-gap
+requirement. D-06 does not explicitly state the CODE-relative base, no-padding
+policy, exact cursor algorithm, overlap rule, or trailing-byte rule.
 
 **Priority:** `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` for complete candidate CODE
 layout conformance; the accepted D-06 invariants remain fixed.
@@ -1393,7 +1439,7 @@ Section requirement.
 | `LOCAL_GET` / `LOCAL_SET` | Local index | Less than owner Unit/Function Slot count | Static semantic | ADR-013 index rule accepted; Unit support candidate |
 | `FUNCTION_CALL` | Symbol and descriptor | Exactly one valid function identity/stream and arity range | Static semantic | Resolution subset `UNRESOLVED` |
 | CODE Function Stream | Descriptor index | One-to-one FUNC mapping and same owner Unit | Cross-Section structural | D-04 coordination accepted; exact invariant candidate details |
-| CODE branch operand | Stream-relative target | Opcode-start boundary in same owner stream | Static bytecode | ADR-013 branch-boundary behavior accepted; stream-relative basis D-06 accepted |
+| CODE branch operand | Stream-relative target | Instruction boundary in same Function stream | Static bytecode | ADR-013 branch-boundary behavior is accepted for Function streams; D-06 accepts the stream-relative basis. Unit-specific verifier extensions are not inferred |
 
 `X-01` through `X-03` below are decision cards; the matrix does not promote
 the candidate references to accepted rules.
@@ -1448,24 +1494,46 @@ float/default policy, and Runtime registration.
 **Priority:** `BLOCKS_STATIC_VALIDATION` for these opcode/call forms only;
 does not block Section inventory or unrelated instruction parsing.
 
-**References:** Profile opcode inventory
-`docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:48-74`; candidate support
-boundary `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:45,100-108`.
+**References:** ADR-013 says the Phase 2 profile admits opcodes with semantics
+listed in its profile and introduces no SPB serialization or Runtime dispatch
+(`docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:34-44`). Its accepted
+opcode table assigns `METHOD_CALL` operands (method symbol index, argc,
+call-site mode), stack effect (`receiver + argc -> 1`), and method-symbol
+existence (`docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:71`). It
+separately requires class/member execution to be
+rejected until method dispatch and related semantics have approved executable
+contracts (`docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:103-107`).
+R-08 proposes rejecting serialized Profile 1.0
+`METHOD_CALL` before CFG verification
+(`docs/specs/SPEC-BYTECODE-RESOURCE-LIMITS.md:191`;
+`docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:46`).
 
-**Candidate rule:** R-08 proposes rejecting `METHOD_CALL` and dynamic
-callable forms in serialized Profile 1.0. ADR-013's accepted Phase 2 opcode
-inventory includes `METHOD_CALL`; this card requires an explicit decision
-about the serialized Profile 1.0 scope and does not amend ADR-013. No dynamic
-callable format or resolution is defined.
+**Candidate rule:** These are four distinct scopes: the opcode identifier
+exists; ADR-013 accepts its operand and stack semantics in the Phase 2
+bytecode profile; that does not itself settle whether a separately defined
+serialized Profile 1.0 may exclude it; and Runtime method dispatch is not
+accepted. Because ADR-013 accepts the opcode semantics, excluding it from the
+serialized profile requires explicit authority for that narrower profile (or
+a formally compatible ADR/specification amendment). A narrower serialized
+profile does not automatically supersede ADR-013. No dynamic callable format
+or resolution is defined.
+
+| Scope | Evidence and status |
+|---|---|
+| Opcode existence | ADR-013 assigns identifier `0x11` to `METHOD_CALL` |
+| Opcode semantic acceptance | ADR-013's accepted Phase 2 profile defines method-symbol index, argc, call-site mode, `receiver + argc -> 1`, and symbol existence |
+| Serialized Profile 1.0 support | Unresolved; R-08 proposes exclusion, which needs explicit authority for a narrower serialized profile or a compatible formal amendment |
+| Runtime method dispatch | Not accepted; ADR-013 introduces no Runtime dispatch and bars class/member execution pending executable contracts |
 
 **Why:** Method dispatch and dynamic callable resolution need semantics not
 provided by the accepted static Function identity contract.
 
-**Options:** A — exclude `METHOD_CALL` from serialized Profile 1.0 and reject
-dynamic callable forms, explicitly reconciling that boundary with ADR-013;
-B — retain the accepted `METHOD_CALL` opcode for serialized Profile 1.0 and
-specify its complete static reference/Runtime contract; C — request another
-explicit profile boundary. None changes ADR-013 by implication.
+**Options:** A — exclude `METHOD_CALL` from serialized Profile 1.0 with
+explicit authority for the narrower profile, and reject dynamic callable
+forms; B — retain it and specify complete static reference and Runtime
+semantics, including its method-symbol resolution and execution contract; C —
+request a different explicit profile boundary. No option is selected here;
+none changes ADR-013 by implication.
 
 **Consequences:** Binary/canonical: no Section layout change; cross-Section:
 does not alter FUNC/SYMB/CODE presence; static: A rejects these forms while
@@ -1476,14 +1544,16 @@ is defined.
 instruction forms for Profile 1.0; serializer emits none unless a later
 profile is approved.
 
-**Recommended option:** A for serialized Profile 1.0; this is not approved
-and requires explicit maintainer confirmation in light of ADR-013.
+**Recommended option:** A for serialized Profile 1.0, conditional on explicit
+authority compatible with ADR-013; this is not approved.
 
 **Rationale:** Keeps the static call graph explicit without inventing method
 or dynamic-call semantics.
 
-**Remains unresolved:** The ADR-013/serialized-profile relationship for
-`METHOD_CALL`, and whether a later serialized profile adds dynamic callables.
+**Remains unresolved:** Whether serialized Profile 1.0 is explicitly narrower
+than ADR-013's accepted Phase 2 opcode profile, or instead retains
+`METHOD_CALL` with complete static and Runtime semantics. Dynamic callable
+support remains excluded from the defined candidate format.
 
 **Decision X-02 — Static references, cross-Unit calls, and call arity**
 
@@ -1672,6 +1742,11 @@ candidate opcode rules `docs/specs/SPEC-SERIALIZED-CODE.md:645-669`.
 **Candidate rule:** Decide whether RETURN may occur in Function Streams only,
 in both Function Streams and Units, or under another exact owner rule.
 
+**Stack distinction:** ADR-013 defines RETURN flag 0 as `0 -> terminal` and
+flag 1 as `1 -> terminal`; those are opcode effects, not owner or absolute
+pre-terminal-height rules. V-07 and V-08 separately decide the permitted
+absolute height and residual values for each flag.
+
 **Why:** The RETURN stack effect does not establish which stream kinds may own
 the opcode.
 
@@ -1690,8 +1765,8 @@ approval.
 
 **Rationale:** Avoids silently extending Function return behavior to Units.
 
-**Remains unresolved:** Owner set, V-07/V-08 pre-stack conditions, and V-12
-residual-value policy.
+**Remains unresolved:** Owner set; V-07/V-08 exact pre-stack heights and
+whether lower residual values may remain.
 
 **Decision V-07 — RETURN without value: pre-terminal stack height**
 
@@ -1705,14 +1780,16 @@ verification only.
 serialized flag `docs/specs/SPEC-SERIALIZED-CODE.md:645-669`.
 
 **Candidate rule:** Flag 0 has opcode stack effect `0 -> terminal`; this
-describes no pop, not the permitted pre-terminal height.
+describes no pop and a minimum operand requirement of zero, not the permitted
+absolute pre-terminal height. The owner kind is selected separately by V-02.
 
 **Why:** The stack effect alone cannot decide whether unrelated values may
 precede a value-less RETURN.
 
-**Options:** A — require pre-terminal height exactly zero; B — permit any
-nonnegative pre-terminal height, subject to V-12; C — define another exact
-height/set.
+**Options:** A — require absolute pre-terminal height exactly zero, allowing
+no residual values; B — permit any absolute height `>= 0`, explicitly
+allowing residual values; C — define another exact permitted height/set and
+state whether it permits residual values.
 
 **Consequences:** Binary/canonical: none; cross: V-02 owner set applies;
 static: selected exact height is validated; Runtime: return value behavior is
@@ -1726,7 +1803,7 @@ preserves the flag; verifier checks the selected pre-height.
 **Rationale:** Requires no unrelated residual stack values for a
 value-less return.
 
-**Remains unresolved:** Exact permitted height and interaction with V-12.
+**Remains unresolved:** Exact permitted height and residual-value policy.
 
 **Decision V-08 — RETURN with value: pre-terminal stack height**
 
@@ -1739,16 +1816,17 @@ verification only.
 `docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:48-74`;
 serialized flag `docs/specs/SPEC-SERIALIZED-CODE.md:645-669`.
 
-**Candidate rule:** Flag 1 has opcode stack effect `1 -> terminal`; at least
-one value is needed to avoid underflow, but the exact permitted pre-height is
-not specified.
+**Candidate rule:** Flag 1 has opcode stack effect `1 -> terminal`; its
+minimum operand requirement is one, but the permitted absolute pre-terminal
+height is not specified. The owner kind is selected separately by V-02.
 
 **Why:** Consuming one return value does not decide whether lower unrelated
 values may remain.
 
-**Options:** A — require pre-terminal height exactly one; B — permit any
-height of at least one, subject to V-12; C — specify another exact
-height/set.
+**Options:** A — require absolute pre-terminal height exactly one, allowing
+no lower residual values; B — permit any absolute height `>= 1`, explicitly
+allowing lower residual values; C — define another exact permitted height/set
+and state whether it permits residual values.
 
 **Consequences:** Binary/canonical: none; cross: V-02 owner set applies;
 static: minimum and exact height are independently checked; Runtime: return
@@ -1762,7 +1840,7 @@ preserves it; verifier checks the selected pre-height and consumed value.
 **Rationale:** Makes the top value unambiguously the only pre-terminal stack
 value.
 
-**Remains unresolved:** Exact permitted height and interaction with V-12.
+**Remains unresolved:** Exact permitted height and residual-value policy.
 
 **Decision V-09 — THROW allowed owner kinds**
 
@@ -1776,6 +1854,11 @@ serialized opcode `docs/specs/SPEC-SERIALIZED-CODE.md:645-669`.
 
 **Candidate rule:** Decide whether THROW is Unit-only, Function-only, or
 permitted in both owner kinds.
+
+**Stack distinction:** ADR-013 gives THROW stack effect `1 -> terminal` and
+therefore a minimum operand requirement of one. This does not decide the
+absolute pre-terminal height or residual values; those are V-10. Runtime
+Throwable type checking remains V-04.
 
 **Why:** Its `1 -> terminal` stack effect does not establish ownership.
 
@@ -1795,7 +1878,8 @@ throwing; no owner choice is made here.
 **Rationale:** The accepted opcode inventory does not settle the Unit versus
 Function ownership contract.
 
-**Remains unresolved:** Owner set, V-10 pre-height, and Runtime type checking.
+**Remains unresolved:** Owner set; V-10 exact pre-height/residual policy; and
+Runtime type checking.
 
 **Decision V-10 — THROW pre-terminal stack height**
 
@@ -1808,14 +1892,18 @@ only; Runtime Throwable type checking is V-04.
 `docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:48-74`;
 `docs/specs/SPEC-SERIALIZED-CODE.md:645-669`.
 
-**Candidate rule:** At least one value is needed to avoid underflow. The
-exact permitted pre-terminal stack height remains a separate decision.
+**Candidate rule:** THROW has stack effect `1 -> terminal` and minimum operand
+requirement one. Its exact permitted absolute pre-terminal height and whether
+lower residual values may remain are separate unresolved choices. The owner
+kind is selected by V-09.
 
 **Why:** Opcode stack effect neither constrains lower values nor determines
 Runtime type.
 
-**Options:** A — require pre-terminal height exactly one; B — permit any
-height of at least one, subject to V-12; C — define another exact height/set.
+**Options:** A — require absolute pre-terminal height exactly one, allowing
+no lower residual values; B — permit any absolute height `>= 1`, explicitly
+allowing lower residual values; C — define another exact permitted height/set
+and state whether it permits residual values.
 
 **Consequences:** Binary/canonical: none; cross: V-09 owner set applies;
 static: stack height only; Runtime: actual Throwable type checking remains
@@ -1826,11 +1914,11 @@ emits no type tag; static verifier checks height/owner only.
 
 **Recommended option:** A, without treating it as approved.
 
-**Rationale:** It excludes unrelated stack values unless V-12 explicitly
-selects otherwise.
+**Rationale:** Option A excludes unrelated stack values; Option B explicitly
+permits them. Neither is selected here.
 
-**Remains unresolved:** Exact height and V-12 residual policy; Runtime
-Throwable type checking.
+**Remains unresolved:** Exact height/residual policy and Runtime Throwable
+type checking.
 
 **Decision V-11 — HALT pre-terminal stack height**
 
@@ -1843,14 +1931,17 @@ only; HALT remains Unit-only under ADR-013.
 `docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:48-74`;
 serialized opcode `docs/specs/SPEC-SERIALIZED-CODE.md:645-669`.
 
-**Candidate rule:** HALT has effect `0 -> terminal` and is Unit-only. The
-opcode effect does not set the exact pre-terminal height.
+**Candidate rule:** HALT has effect `0 -> terminal`, minimum operand
+requirement zero, and is Unit-only under ADR-013. The opcode effect does not
+set the exact absolute pre-terminal height or residual-value policy.
 
 **Why:** A zero-pop terminal can still be reached with values unless the
 verifier imposes a separate height condition.
 
-**Options:** A — require pre-terminal height exactly zero; B — permit any
-nonnegative height, subject to V-12; C — specify another exact height/set.
+**Options:** A — require absolute pre-terminal height exactly zero, allowing
+no residual values; B — permit any absolute height `>= 0`, explicitly
+allowing residual values; C — define another exact permitted height/set and
+state whether it permits residual values.
 
 **Consequences:** Binary/canonical: none; cross: owner kind is already
 accepted; static: selected height governs terminal validity; Runtime:
@@ -1864,84 +1955,158 @@ only in Units; verifier checks the selected pre-height.
 **Rationale:** It makes a halted Unit leave no unrelated values for later
 execution semantics to interpret.
 
-**Remains unresolved:** Exact HALT pre-height and V-12 residual policy.
+**Remains unresolved:** Exact HALT pre-height and its residual-value policy.
 
-**Decision V-12 — Unrelated values before terminal instructions**
-
-**Current classification:** `UNRESOLVED`
-
-**Priority:** `BLOCKS_STATIC_VALIDATION` for terminal stack conformance.
-
-**References:** ADR-013 terminal effects
-`docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:48-74`;
-terminal opcode set `docs/specs/SPEC-SERIALIZED-CODE.md:645-669`.
-
-**Candidate rule:** Decide whether unrelated stack values may remain before
-RETURN, THROW, or HALT, separately from each opcode's minimum consumption,
-owner kind, and Runtime behavior.
-
-**Why:** A terminal opcode's operand consumption does not specify whether
-other values may remain.
-
-**Options:** A — forbid unrelated residual values for every terminal; B —
-permit them for every terminal after required operands are present; C —
-specify a separate residual policy per terminal kind.
-
-**Consequences:** Binary/canonical: none; cross: none; static: determines
-whether terminal heights must equal minimum operands or may be greater;
-Runtime: meaning/lifetime of discarded values remains separate.
-
-**Parser / Serializer / Verifier:** Parser is unaffected; serializer emits
-the same opcodes; verifier applies this policy together with V-07, V-08,
-V-10, and V-11.
-
-**Recommended option:** C if terminal kinds need different semantics;
-otherwise A is the smallest contract. Neither is approved.
-
-**Rationale:** A per-kind decision avoids assuming RETURN, THROW, and HALT
-have identical stack ownership.
-
-**Remains unresolved:** Residual policy and compatible exact heights in
-V-07, V-08, V-10, and V-11.
-
-**Decision V-03 — Branch boundaries, reachability, joins, and Function rules**
+**Decision V-03 — Accepted Function branch and verifier rules**
 
 **Current classification:** `MAINTAINER_APPROVED`
 
-**Accepted sub-rules preserved:** ADR-013 CFG/branch behavior and D-06's
-stream-relative branch basis remain unchanged.
+**Accepted sub-rules preserved:** Only the rules below are classified as
+accepted. V-03 does not include unreachable-instruction rejection, the
+exclusive-end target prohibition, or extend Function root/fallthrough rules
+to Units.
 
 **Priority:** `INFORMATIONAL`
 
-**References:** ADR-013
-`docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:34-74,118-133`;
-D-06 `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:25-27`;
-R-09 `docs/specs/SPEC-SERIALIZED-CODE.md:625-643,714-753`.
+**References:** `docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md`:
+instruction offsets and operand encoding `34-43`; opcode table `48-74`;
+verifier rejection rules `118-129`; Function roots and CFG joins `131-133`.
+D-06 stream-relative branch basis:
+`docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:27`.
 
-**Rule to preserve:** Branches target actual opcode-start boundaries in the
-same owner stream; no operand-byte/end-cursor target; reject unreachable
-instructions, inconsistent join heights, underflow, Function fallthrough, and
-terminal successors.
+| Sub-rule | Accepted source | Accepted scope |
+|---|---|---|
+| Branch offsets are relative to the containing Function code stream; targets must be instruction boundaries | ADR-013 `39-43,68-69,118-124` | Function bytecode; no package-global or cross-Function target |
+| Instruction decoding uses one opcode byte and its specified operands; malformed operands reject | ADR-013 `40-43,48-74,118-124` | Accepted Phase 2 instruction profile |
+| Stack underflow rejects; join heights must match | ADR-013 `118-129,131-133` | Accepted verifier behavior |
+| Terminal opcodes have no successors | ADR-013 `131-133` | Accepted terminal CFG behavior; unresolved terminal pre-heights remain V-02/V-07–V-11 |
+| Reachable fallthrough beyond a Function code range rejects | ADR-013 `118-129` | Function only |
+| Function entry stack height is zero | ADR-013 `131-133` | Function only |
+| HALT is Unit-only | ADR-013 `74,118-129` | Accepted opcode-owner restriction |
+| Reject branch targets at operand bytes | ADR-013 requires instruction-boundary targets (`39-43,68-69`) | An operand byte is not an instruction boundary under the accepted Function profile |
 
-**Why:** These are already accepted invariants; this card prevents accidental
-scope changes while serializing.
+The approved D-06 stream-relative branch basis is not an approval of the
+candidate CODE table order or cursor equations. Nor does V-03 establish Unit
+initial height, Unit fallthrough, or Unit terminal stack rules.
+Unreachable-instruction rejection and the exclusive stream-end target policy
+are excluded from this approved card and remain separate decisions V-13 and
+V-14.
+
+**Why:** These rules are directly stated in the accepted Phase 2 ADR; V-13
+and V-14 keep adjacent candidate reachability and end-target rules from
+inheriting that approval.
 
 **Options:** A — preserve as written; B — no amendment proposed here; any
 change needs a separate ADR/specification decision.
 
-**Consequences:** Binary/canonical: exact stream-relative basis; cross: branch
-cannot cross owners; static: accepted CFG rule; Runtime: verifier is not a
-sandbox.
+**Consequences:** Binary/canonical: D-06 fixes the stream-relative branch
+basis; cross: ADR-013 confines accepted Function branches to their containing
+Function stream; static: the listed verifier rules are accepted; Runtime:
+validity is not a sandbox.
 
-**Parser / Serializer / Verifier:** Parser bounds stream; serializer computes
-stream-relative branches; verifier applies ADR-013 at each stream.
+**Parser / Serializer / Verifier:** Parser decodes the accepted operands;
+serializer uses the accepted Function-stream branch basis; verifier applies
+the listed ADR-013 rules to the Function profile without extending unresolved
+Unit rules.
 
 **Recommended option:** A.
 
 **Rationale:** Preserve accepted behavior and avoid extending it to Unit
 fallthrough.
 
-**Remains unresolved:** Unit initial height/end and terminal owner rules.
+**Remains unresolved:** Unreachable-instruction policy (V-13), exclusive-end
+branch-target policy and its Unit-stream scope (V-14), other Unit-specific
+verification extensions, and the open terminal pre-stack decisions.
+
+**Decision V-13 — Unreachable instruction rejection**
+
+**Current classification:** `RECOMMENDED_FOR_APPROVAL`
+
+**Priority:** `BLOCKS_STATIC_VALIDATION` for the unreachable-instruction
+policy only; it does not change parsing or accepted reachable CFG rules.
+
+**References:** R-09 candidate rule `docs/specs/SPEC-SERIALIZED-CODE.md:640-641,684`;
+it is not listed among ADR-013's verifier rejection requirements
+`docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:118-129`.
+
+**Candidate rule:** The candidate requires rejecting every unreachable
+instruction within each independently verified stream. ADR-013's accepted
+verifier contract does not explicitly require that rule.
+
+**Why:** Reachability rejection determines whether otherwise well-formed dead
+code is valid; it is independent of branch encoding and join-height validity.
+
+**Options:** A — reject any decoded instruction not reachable from the
+selected stream root; B — permit unreachable instructions if each still
+passes decoding, bounds, and applicable operand validation; C — specify a
+different explicit dead-code rule.
+
+**Consequences:** Binary/canonical: no byte-layout change; cross: none;
+static: A rejects dead instructions while B validates them without requiring
+reachability; Runtime: execution of unreachable instructions is not implied.
+
+**Parser / Serializer / Verifier:** Parser can decode all bytes under either
+option; serializer emits only code accepted by the selected rule; verifier
+performs a reachability check only under A.
+
+**Recommended option:** A, consistent with the R-09 candidate, but it remains
+`RECOMMENDED_FOR_APPROVAL`.
+
+**Rationale:** Rejecting dead code gives one static policy for every stream,
+but ADR-013 does not already approve it.
+
+**Remains unresolved:** Whether Profile 1.0 rejects or permits decoded
+unreachable instructions in Unit and Function streams.
+
+**Decision V-14 — Branch targets at the exclusive stream end**
+
+**Current classification:** `RECOMMENDED_FOR_APPROVAL`
+
+**Priority:** `BLOCKS_STATIC_VALIDATION` for serialized branch-target
+validity only; it does not block decoding unrelated instructions.
+
+**References:** ADR-013 requires branch targets to be instruction boundaries
+but does not explicitly define the exclusive stream-end offset as one
+(`docs/architecture/ADR/ADR-013-BYTECODE-PROFILE.md:39-43,68-69`). R-09
+explicitly defines it as not an instruction boundary and requires actual
+instruction starts in the same owner stream
+(`docs/specs/SPEC-SERIALIZED-CODE.md:636-643`).
+
+**Candidate rule:** The candidate rejects a branch target equal to the
+exclusive stream-end offset. This is distinct from reachable fallthrough at a
+Unit end (V-05) and from unreachable-instruction rejection (V-13). Applying
+the candidate target rule to Unit streams is not established by ADR-013's
+Function verifier contract.
+
+**Why:** Treating the end cursor as an instruction boundary changes the valid
+branch-target set even when the stream bytes and branch operand are otherwise
+well-formed.
+
+**Options:** A — require every serialized branch target to name an actual
+opcode start strictly before the owner stream end; B — permit the exclusive
+end as a branch target only with an explicit owner-specific completion
+contract, with any Function-profile change formally reconciled with ADR-013;
+C — specify another exact target set and owner scope.
+
+**Consequences:** Binary/canonical: no byte-layout change; cross: targets
+remain within the selected owner stream; static: A rejects end-cursor targets,
+while B additionally depends on owner termination rules; Runtime: no implicit
+HALT or Runtime entry behavior is inferred.
+
+**Parser / Serializer / Verifier:** Parser still decodes the target operand;
+serializer emits only targets allowed by the selected rule; verifier applies
+the selected target-set boundary before CFG completion checks.
+
+**Recommended option:** A, consistent with the R-09 candidate; it remains
+`RECOMMENDED_FOR_APPROVAL`.
+
+**Rationale:** An exclusive cursor is not an opcode location, but the
+maintainer must explicitly confirm that boundary rule for the serialized
+profile.
+
+**Remains unresolved:** Whether the exclusive end is a valid target for any
+serialized stream kind, and the compatible Function/Unit completion semantics
+if it is permitted.
 
 **Decision V-04 — Static versus Runtime Throwable validation**
 
@@ -2166,7 +2331,7 @@ The same scope limitation is stated in each affected card.
 | C-05 | Finite floats and signed zero | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
 | C-06 | Positive/negative infinity | `UNRESOLVED` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
 | C-07 | NaN | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
-| C-08 | Pool expressiveness/default eligibility relationship | `UNRESOLVED` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
+| C-08 | Pool expressiveness/default eligibility relationship | `UNRESOLVED` | `BLOCKS_STATIC_VALIDATION` |
 | C-09 | Duplicate semantic constants in compiler pool | `UNRESOLVED` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
 | S-01 | SYMB framing and empty pool | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
 | S-02 | Function symbol identity | `UNRESOLVED` | `BLOCKS_STATIC_VALIDATION` |
@@ -2190,7 +2355,7 @@ The same scope limitation is stated in each affected card.
 | X-03 | METHOD_CALL/dynamic callable support | `UNRESOLVED` | `BLOCKS_STATIC_VALIDATION` |
 | V-01 | Initial Unit stack height | `UNRESOLVED` | `BLOCKS_STATIC_VALIDATION` |
 | V-02 | RETURN owner kinds | `UNRESOLVED` | `BLOCKS_STATIC_VALIDATION` |
-| V-03 | Accepted branch/CFG rules | `MAINTAINER_APPROVED` | `INFORMATIONAL` |
+| V-03 | Accepted Function branch/verifier rules | `MAINTAINER_APPROVED` | `INFORMATIONAL` |
 | V-04 | Runtime Throwable type checking | `DEFERRED` | `CAN_BE_DEFERRED_TO_RUNTIME` |
 | V-05 | Reachable Unit fallthrough/end | `UNRESOLVED` | `BLOCKS_STATIC_VALIDATION` |
 | V-06 | Final stack at normal Unit completion | `UNRESOLVED` | `BLOCKS_STATIC_VALIDATION` |
@@ -2199,27 +2364,31 @@ The same scope limitation is stated in each affected card.
 | V-09 | THROW owner kinds | `UNRESOLVED` | `BLOCKS_STATIC_VALIDATION` |
 | V-10 | THROW pre-terminal height | `UNRESOLVED` | `BLOCKS_STATIC_VALIDATION` |
 | V-11 | HALT pre-terminal height | `UNRESOLVED` | `BLOCKS_STATIC_VALIDATION` |
-| V-12 | Residual values before terminals | `UNRESOLVED` | `BLOCKS_STATIC_VALIDATION` |
+| V-13 | Unreachable instruction rejection | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_STATIC_VALIDATION` |
+| V-14 | Exclusive-end branch targets | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_STATIC_VALIDATION` |
 | R-01 | Entry Selection boundary | `UNRESOLVED` | `CAN_BE_DEFERRED_TO_RUNTIME` |
 | R-02 | Function Registration scope | `UNRESOLVED` | `CAN_BE_DEFERRED_TO_RUNTIME` |
 
-The register contains 43 unique IDs, each appearing once as a card and once
+The register contains 44 unique IDs, each appearing once as a card and once
 in this index, with one primary classification and one priority category.
 Accepted sub-rules are listed separately in cards such as K-01 and F-06; they
 are not a second primary classification for the candidate decision.
 
 ## 13. Decision dependency matrix
 
-| Decisions | Independently answerable? | Implementation dependency / relationship | Runtime-only effect |
-|---|---|---|---|
-| S-02, S-05 | Yes, each identity/name-resolution rule can be approved separately | Both are needed before final static Function identity resolution | Runtime registration timing remains separate |
-| S-04 | Yes | Must precede deterministic Unit ID assignment in K-02 | Filesystem path resolution is not implied |
-| F-03, F-07, X-02 | Yes, but linked validation depends on each result | Static Function linking needs descriptor symbol/owner validity (F-03), unique descriptor identity (F-07), and resolved target/arity rules (X-02); S-02/S-05 define name mapping | Runtime activation and registration timing remain R-02 |
-| C-08, F-05 | C-08 relationship and F-05 exact type set are separate votes | F-05 applies the exact default-eligible type set consistently with C-08 | Runtime default evaluation is not specified |
-| K-03, K-05, V-01, V-05, V-06 | Yes, each acceptance/semantic rule is separately answerable | Complete Unit verification needs minimum inventory (K-03), empty-stream policy (K-05), initial height (V-01), end behavior (V-05), and normal-end height (V-06) | Entry selection remains R-01 |
-| V-02, V-07–V-12 | Yes, owner, each opcode height, and residual policy are separate votes | Complete terminal stack verification requires the RETURN owner rule, RETURN/THROW/HALT heights, and residual-value policy; V-12 can constrain choices in V-07/V-08/V-10/V-11 | Throwable type checking remains separately deferred by V-04 |
-| R-01 | Yes | Does not block static validation of all serialized Units | Selection authority and which eligible Unit runs are Runtime concerns |
-| R-02 | Yes | Does not replace X-02's static target resolution or descriptor uniqueness | Registration timing, activation, collisions, and conditional declarations are Runtime concerns |
+| Decisions | Primary domain | Independently answerable? | Implementation dependency / relationship | Runtime-only effect |
+|---|---|---|---|---|
+| C-01–C-07, C-09, S-01, F-01, F-02, F-04, K-01, K-04, X-01 | Wire-format framing/canonicalization and Section structure | Yes, each schema/presence rule is a separate decision | Section inventory (X-01) and FUNC/stream presence mapping (F-02) must agree; selected layouts constrain parsing but do not approve one another | None by themselves |
+| S-02, S-05 | Cross-Section identity and static name resolution | Yes, each identity/name-resolution rule can be approved separately | Both are needed before final static Function identity resolution | Runtime registration timing remains separate |
+| S-04 | Cross-Section identity / deterministic IDs | Yes | Must precede deterministic Unit ID assignment in K-02 | Filesystem path resolution is not implied |
+| F-03, F-07, X-02 | Cross-Section structure and static Function linking | Yes, but linked validation depends on each result | Static Function linking needs descriptor symbol/owner validity (F-03), unique descriptor identity (F-07), and resolved target/arity rules (X-02); S-02/S-05 define name mapping | Runtime activation and registration timing remain R-02 |
+| C-08, F-05 | Static constant-use validation | C-08 relationship and F-05 exact type set are separate votes | F-05 applies the exact default-eligible type set consistently with C-08; CONS framing/record parsing does not depend on either vote | Runtime default evaluation is not specified |
+| K-02, K-03, K-05, V-01, V-05, V-06 | Cross-Section structure and static Unit verification | Yes, each acceptance/semantic rule is separately answerable | Complete Unit verification needs Unit identity/source rules (K-02), minimum inventory (K-03), empty-stream policy (K-05), initial height (V-01), end behavior (V-05), and normal-end height (V-06) | Entry selection remains R-01 |
+| V-02, V-07–V-11 | Static terminal stack verification | Yes; owner kind and each terminal's pre-height/residual policy are separate votes | Complete terminal verification requires RETURN owner/height decisions (V-02, V-07, V-08), THROW owner/height decisions (V-09, V-10), and HALT pre-height (V-11). Residual-value policy is part of each height decision, not a separate vote | Throwable type checking remains separately deferred by V-04 |
+| V-13 | Static reachability policy | Yes, independently answerable | Applying the policy requires the selected stream inventory/root and decoding rules (K-03, K-05, V-01); it does not depend on terminal pre-height decisions | None |
+| V-14 | Static branch-target validity | Yes, independently answerable | Applying the policy requires selected CODE stream ranges/layout (K-01, K-02, K-04) and instruction decoding. If the exclusive end is permitted as a target, owner-specific completion rules (V-05/V-06 for Units) and formal compatibility with ADR-013 are dependencies | None |
+| R-01 | Runtime-only selection boundary | Yes | Does not block static validation of all serialized Units | Selection authority and which eligible Unit runs are Runtime concerns |
+| R-02 | Runtime-only registration behavior | Yes | Does not replace X-02's static target resolution or descriptor uniqueness | Registration timing, activation, collisions, and conditional declarations are Runtime concerns |
 
 Dependencies constrain implementation sequencing only. They neither merge
 the decisions nor grant approval to a dependent rule.
