@@ -2,7 +2,7 @@
 
 **Status:** `RECOMMENDED_FOR_APPROVAL` for open limits; no Runtime implementation
 **Format:** SPB 1.0 bytecode profile
-**Revision:** 1.3
+**Revision:** 1.4
 
 ## 1. Scope and authority
 
@@ -124,7 +124,7 @@ accepted `stackHeight`. The conceptually accepted state is that key plus its
 accepted value. It is not a multi-height map entry.
 
 - `acceptedStateCount`: accepted unique State Map keys.
-- `queueInsertionCount`: accepted States inserted into the worklist. Every
+- `queueInsertionCount`: accepted states inserted into the worklist. Every
   verifier root is included. A second visit with the same height is a duplicate
   and is neither reinserted nor reprocessed. A second visit with a different
   height rejects the stream.
@@ -135,8 +135,12 @@ accepted value. It is not a multi-height map entry.
 The relationships are:
 
 - `acceptedStateCount <= instructionBoundaryCount`.
-- `queueInsertionCount <= acceptedStateCount`.
-- `processingStepCount <= acceptedStateCount`.
+- `queueInsertionCount == acceptedStateCount` for every complete
+  worklist insertion phase.
+- On successful verification,
+  `processingStepCount == acceptedStateCount`.
+- On an early failed verification, `processingStepCount < acceptedStateCount`
+  may hold.
 - `successorEdgeAttemptCount <= maximumSuccessorsPerInstruction *
   instructionBoundaryCount`.
 
@@ -155,13 +159,14 @@ Actual successor maxima follow the complete ADR-013 Profile 1.0 opcode table:
 | JUMP | No | Target only | No | 1 |
 | JUMP_IF_FALSE | No | Target plus existing next boundary | Conditional | 2 |
 | FUNCTION_CALL | No | No | Existing next boundary | 1 |
-| METHOD_CALL | Profile 1.0 unsupported | No approved branch behavior | No approved fallthrough | `UNRESOLVED` |
+| METHOD_CALL | No; unsupported/rejected | Rejected before CFG verification | Rejected before CFG verification | 0 accepted executable successors |
 | RETURN | Yes | No | No | 0 |
 | THROW | Yes | No | No | 0 |
 | HALT | Yes | No | No | 0 |
 
-Therefore `maximumSuccessorsPerInstruction = 2` for the approved opcode
-profile. This produces
+Unsupported instructions do not enter the accepted executable control-flow
+graph. Therefore `maximumSuccessorsPerInstruction = 2` for the complete
+approved executable ADR-013 opcode profile. This produces
 `successorEdgeAttemptCount <= 2 * instructionBoundaryCount`.
 
 ### Verifier roots
@@ -196,6 +201,9 @@ reduce this coverage.
   invalid, normal termination, or implicit HALT until a maintainer decision.
 - A branch operand that leaves the owner stream is always invalid; it is
   distinct from reaching the final offset of a Unit by ordinary fallthrough.
+  A branch operand may not target the final stream offset merely because that
+  offset equals the end of the stream; it must identify an instruction
+  boundary.
 - A terminal opcode has no successor. `HALT` is Unit-only. `THROW` and
   `RETURN` ownership are covered in the R-09 terminal-ownership rule.
 - A zero-length Unit has no instruction boundary or state and no fallthrough
@@ -213,10 +221,9 @@ A fixed 1,000,000 accepted-state limit is redundant while the package
 Instruction limit is also 1,000,000: `acceptedStateCount <=
 instructionBoundaryCount <= 1,000,000`. It is therefore not retained as an
 independent fixed limit. A separate lower accepted-state limit would require
-both a distinct memory constraint and benchmark evidence. No fixed
-queue-insertion or processing limit is retained: queue insertions and
-processing steps are derived from accepted states. The Decision Package uses
-the same classification and formula.
+both a distinct memory constraint and benchmark evidence. Fixed Queue
+Insertion and Processing limits are not retained; successful verification
+uses exact equality with accepted-state count.
 
 ## 7. Branch-target limit
 
@@ -261,8 +268,15 @@ Implementations must test each maximum and maximum plus one:
 - 256/257 parameters.
 - 1,024/1,025 static stack heights.
 - 262,144/262,145 `branchTargetUseCount` values.
-- Derived accepted-state overflow at I=1,000,000.
-- Derived worklist insertion and processing overflow.
+- Exactly 1,000,000 package instruction boundaries.
+- 1,000,001 package instruction boundaries.
+- Multiple control-flow paths converging on the same boundary with the same
+  height.
+- Multiple control-flow paths converging on the same boundary with different
+  heights.
+- Successful verification where `queueInsertionCount == acceptedStateCount`.
+- Successful verification where
+  `processingStepCount == acceptedStateCount`.
 - Aggregate Local Slot, parameter, symbol, and constant overflow.
 
 ## 10. Benchmark requirements

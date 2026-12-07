@@ -2,15 +2,15 @@
 
 **Status:** `READY_FOR_MAINTAINER_REVIEW`
 **Scope:** Normative specification review only; no implementation authorization
-**Revision:** 3.2
+**Revision:** 3.3
 
 ## 1. Canonical manifest
 
 | Deliverable | Revision | Authority |
 |---|---|---|
-| `docs/specs/SPEC-BYTECODE-RESOURCE-LIMITS.md` | 1.3 | Canonical R-08 specification |
-| `docs/specs/SPEC-SERIALIZED-CODE.md` | 1.3 | Canonical R-09 specification |
-| `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md` | 3.2 | This decision package |
+| `docs/specs/SPEC-BYTECODE-RESOURCE-LIMITS.md` | 1.4 | Canonical R-08 specification |
+| `docs/specs/SPEC-SERIALIZED-CODE.md` | 1.4 | Canonical R-09 specification |
+| `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md` | 3.3 | This decision package |
 
 The files in `docs/proposals/` are historical references only and must not
 be treated as authoritative.
@@ -96,6 +96,8 @@ Every item in this package uses one of:
 - Function name resolution for namespaces, imports, aliases, and non-ASCII names.
 - Exact non-ASCII PHP Function and Variable identifier grammar.
 - Unit initial operand-stack height if ADR-013 is not sufficient authority.
+- Exact pre-terminal Stack Heights and leftover-stack behavior for RETURN,
+  THROW, and HALT.
 
 ### Blocked by missing evidence
 
@@ -104,6 +106,7 @@ Every item in this package uses one of:
 - Fixture results labeled compiler-generated until compiler evidence exists.
 - Fixed Queue Insertion and Processing benchmark thresholds.
 - A separate accepted-state cap below the package Instruction bound.
+- Exact terminal leftover-stack/preterminal Stack Height evidence.
 
 ## 6. Entry selection
 
@@ -165,8 +168,11 @@ The fixed old worklist values are removed. For package
 - State Map key: `(ownerStreamKind, ownerIndex, streamOffset)`;
   value: one accepted `stackHeight`.
 - `acceptedStateCount <= I`
-- `queueInsertionCount <= acceptedStateCount`
-- `processingStepCount <= acceptedStateCount`
+- `queueInsertionCount == acceptedStateCount`
+- On successful verification,
+  `processingStepCount == acceptedStateCount`
+- On early failed verification,
+  `processingStepCount < acceptedStateCount` may hold
 - `successorEdgeAttemptCount <= 2I`
 
 The factor two derives from `JUMP_IF_FALSE`, the only ADR-013 branch opcode
@@ -175,6 +181,9 @@ All verifier roots are accepted states and are included in queue insertions.
 
 The 1,000,000 accepted-state proposal is redundant under the 1,000,000
 package Instruction proposal and is not an independent approved limit.
+METHOD_CALL is rejected before executable CFG verification and contributes no
+accepted executable successor. The approved executable ADR-013 opcode profile
+has maximum two successor attempts at JUMP_IF_FALSE.
 
 ## 11. Empty Unit and compiler compatibility
 
@@ -192,13 +201,21 @@ ADR-013's opcode table and verifier text establish:
   every Top-Level/Function owner restriction. `RETURN` and `THROW` ownership
   remain unresolved where a proposed profile rule depends on a separate owner
   constraint.
-- `RETURN` with flag 0 consumes zero values; flag 1 consumes one value.
-- `THROW` consumes one Throwable value.
+- `RETURN` accepts only flags `0` and `1`: flag `0` has Stack Effect
+  `0 -> terminal`; flag `1` has `1 -> terminal`. ADR-013 does not establish
+  a more exact pre-terminal Stack Height or leftover-value rule.
+- `THROW` has Stack Effect `1 -> terminal` and consumes one Throwable value.
+  This is static stack-height validation; no static Throwable type verifier is
+  established. ADR-013 does not establish a Unit/Function owner restriction.
+- `HALT` has Stack Effect `0 -> terminal` and does not consume a value.
+  Whether remaining stack values are permitted is unresolved.
 - Reaching end-of-range in a Function is invalid when it is an unreached
   fallthrough beyond the Function code range; see ADR-013 verifier rejection
   text.
 
 Unit end-of-stream remains unresolved and is not implicit HALT.
+A branch to the final Unit offset is invalid unless that offset is an actual
+instruction boundary in the same owner stream.
 
 ## 13. FUNC structural consistency
 
@@ -215,6 +232,11 @@ For R-09 implementation candidates:
 
 Float fixtures use G-14 through G-19 for finite, positive zero, negative zero,
 positive infinity, negative infinity, and NaN, respectively.
+
+SYMB canonicalization uses one encoder rule: lowercase every ASCII `A-Z` to
+`a-z` before serialization. Stored canonical ASCII uppercase Function-name
+bytes reject. Variable names require exactly one leading `$` and no additional
+`$` in the identifier body. Non-ASCII identifier grammar remains unresolved.
 
 ## 14. Implementation dependency order
 

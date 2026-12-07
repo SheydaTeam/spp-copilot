@@ -1,7 +1,7 @@
 # SPP Serialized CONS, SYMB, FUNC, and CODE Specification
 
 **Status:** `RECOMMENDED_FOR_APPROVAL`; draft, not accepted
-**Revision:** 1.3
+**Revision:** 1.4
 **Profile:** Profile 1.0
 
 ## 1. Scope
@@ -149,7 +149,7 @@ Symbol indexes are implicit record ordinals starting at zero.
 
 Function names:
 
-- An encoder may normalize ASCII uppercase `A-Z` to lowercase `a-z`.
+- The encoder MUST lowercase ASCII `A-Z` to `a-z` before serialization.
 - The parser must reject any stored ASCII uppercase `A-Z` in a canonical
   Function identity; it is not canonical storage.
 - Identity comparison folds ASCII letters only. Folded comparison does not
@@ -188,6 +188,9 @@ Static Call resolution is source-context dependent. The proposed mapping is:
 - `use function Imported\Name as Alias;` maps `Alias` to `Imported\Name`.
 - Group imports and other import forms are not established by the canonical
   contract and remain unresolved.
+- PHP namespace fallback behavior remains unresolved.
+- Alias case behavior remains unresolved unless the approved subset establishes
+  exact PHP semantics.
 
 ASCII letters in canonical identity comparison are folded only by the encoder
 or parser's exact `A-Z -> a-z` transform. No Unicode case-folding or
@@ -204,6 +207,8 @@ Variable names:
 - No Unicode normalization or case folding is performed.
 - Names are 1-255 bytes.
 - The exact PHP grammar for non-ASCII variable identifiers is unresolved.
+- The canonical name must contain exactly one permitted leading `$`.
+- No additional `$` character may occur in the identifier body.
 - Reject `$` or namespace/dynamic syntax within the identifier, `{`, `}`, `[`,
   `]`, whitespace, control bytes, `/`, `\`, and a NUL byte.
 - Variable-variable syntax reject.
@@ -550,22 +555,29 @@ descriptor count is part of its own fixed header.
 - HALT is permitted only in a Unit stream.
 - Unit fallthrough semantics are unresolved below.
 
-### Terminal opcode ownership
+### Terminal opcode ownership and stack requirements
 
 ADR-013, Profile 1.0 opcode table:
 
 - `HALT`: permitted only in a Top-Level Unit. It is invalid in a Function
-  stream.
-- `RETURN`: value flag `u8`, terminal, and valid in either 0-value or 1-value
-  form. ADR-013 does not explicitly state a Top-Level/Function owner restriction
-  for `RETURN`; the existing proposal to reject Top-Level `RETURN` is therefore
-  not derived from ADR-013 and remains `UNRESOLVED`.
-- `THROW`: terminal, consumes one supported Throwable value. ADR-013 does not
-  restrict THROW to one owner stream kind. Its Profile 1.0 owner scope remains
-  `UNRESOLVED` if Unit-versus-Function support must be distinct.
-- Terminal stack requirements are exact: `RETURN` has no consumed value for
-  flag 0 or consumes one value for flag 1; `THROW` consumes one Throwable;
-  `HALT` consumes zero values.
+  stream. Its exact Stack Effect is `0 -> terminal`; it consumes no operand
+  value. ADR-013 does not establish whether unrelated leftover values on the
+  operand stack are permitted before HALT. That Stack Height precondition
+  remains `UNRESOLVED`.
+- `RETURN`: the `u8` operand has only flags `0` and `1`. Flag `0` means
+  `0 -> terminal`; flag `1` means `1 -> terminal` and consumes one value.
+  Any other flag is reserved and reject. ADR-013 does not establish an exact
+  pre-terminal Stack Height beyond this Stack Effect, nor does it explicitly
+  establish the allowed Unit/Function owner restriction. Those preconditions
+  and RETURN owner scope remain `UNRESOLVED`.
+- `THROW`: exact Stack Effect is `1 -> terminal`; it consumes one supported
+  Throwable value. This is static stack-height validation only.
+  Runtime Throwable-type validation is separate and the approved design does
+  not define a static Throwable type verifier. THROW owner scope remains
+  `UNRESOLVED` where Unit-versus-Function support is not established.
+
+No terminal rule shall infer that leftover values are valid unless the approved
+section explicitly establishes the pre-terminal Stack Height.
 
 ## 8. Static verification roots
 
@@ -590,8 +602,10 @@ not remove any Unit or Function stream from static verification coverage.
 For each stream, reaching the next instruction boundary is ordinary
 fallthrough. Reaching the final offset of a Unit stream is an unresolved
 Unit-termination semantic and does not imply an implicit HALT. Reaching the
-end of a Function stream is invalid by the existing ADR-013 fall-through
-rule; a Function must terminate by `RETURN` or `THROW`.
+end of a Function stream is invalid by ADR-013, Heading "The verifier must
+reject": "reachable fall-through beyond a function's code range." Terminal
+instructions have no successors. HALT is Unit-only. The exact allowed
+RETURN/THROW owner set remains unresolved where ADR-013 does not settle it.
 
 ## 9. Static Function Call arity
 
@@ -701,7 +715,10 @@ Unit fallthrough is `UNRESOLVED`:
 ADR-013 does not settle Unit fallthrough.
 Ordinary fallthrough to the next instruction boundary is not the same as
 branching beyond an owner stream: the former follows the next instruction,
-while the latter is invalid unless it reaches the stream end in a Unit.
+while the latter is invalid. A branch operand is invalid unless it names an
+existing instruction boundary in the same owner stream. The final Unit stream
+offset is not a branch target unless that offset is itself an instruction
+boundary, and ordinary final-offset fallthrough remains unresolved.
 An instruction at a terminal opcode is terminal and has no successor.
 An empty Unit has no instruction boundary and no verifier state.
 A HALT-only Unit has one terminal opcode.
