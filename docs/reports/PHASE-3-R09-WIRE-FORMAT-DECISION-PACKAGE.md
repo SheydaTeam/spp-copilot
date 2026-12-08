@@ -2,9 +2,9 @@
 
 - **Status:** `READY_FOR_MAINTAINER_REVIEW`
 - **Project status:** `PHASE_3_BLOCKED`
-- **Document revision:** 1.11
+- **Document revision:** 1.12
 - **Prepared:** 2026-12-08
-- **Repository snapshot reviewed:** `380608a7598a04265018297c94151b50016e22d5`
+- **Repository snapshot reviewed:** `d9db35df71da3cabd8151c2b1059917790dade94`
 - **Phase 3 implementation authorization:** NOT GRANTED
 - **Phase 4 authorization:** NOT GRANTED
 - **Individually answerable decisions:** 44
@@ -12,8 +12,10 @@
 This package separates accepted requirements from candidate wire rules and
 unresolved semantics. Recommendations below are not decisions. R-09 Revision
 1.8 is used as the maintainer-accepted document baseline, but its own rule
-classifications remain in force; the R-09 layouts are candidate text, not
-accepted normative format rules.
+classifications remain in force. Candidate rules remain proposals except
+where an explicit Maintainer decision is recorded in this package. C-01
+through C-04 are approved as Option A; the remaining R-09 candidate rules
+are not thereby approved.
 
 ## 1. Executive summary
 
@@ -24,9 +26,15 @@ formats, the maximum complete CODE Section size of 16 MiB, and the listed binary
 consistency invariants. They do **not** approve every field encoding,
 canonical ordering rule, proposed limit, or verifier semantic in R-09.
 
-The immediate wire-format gates are approval or replacement of the candidate
-CONS, SYMB, FUNC, and CODE layouts; empty-pool representations; canonical
-constant and symbol ordering; table/stream offsets and exact lengths; and
+Maintainer decisions C-01 through C-04 approve Option A for CONS framing and
+exact lengths, the empty CONS representation, the CONS type inventory and raw
+strings, and serialized CONS ordering and duplicate encoded-record rejection.
+C-03 establishes Float64 as a CONS type, but does not approve any Float64
+value behavior or default eligibility.
+
+The remaining immediate wire-format gates include candidate SYMB, FUNC, and
+CODE layouts; Section presence; Float64 value policy; default eligibility;
+symbol ordering and identity; table/stream offsets and exact lengths; and
 cross-Section structural invariants. Static verification additionally needs
 decisions on Unit root height/end behavior, terminal instruction ownership and
 stack requirements, exact Function/variable identities, source namespace/import
@@ -55,7 +63,7 @@ snapshot above:
 
 | Classification | Meaning here |
 |---|---|
-| `MAINTAINER_APPROVED` | Explicitly accepted by D-01–D-06 or an applicable accepted ADR. Preserve without reinterpretation. |
+| `MAINTAINER_APPROVED` | Explicitly accepted by D-01–D-06, an applicable accepted ADR, or a recorded Maintainer decision in this package. Preserve within its stated scope. |
 | `RECOMMENDED_FOR_APPROVAL` | A proposal in R-09/R-08 or the Decision Package; not a validity rule until separately approved. |
 | `UNRESOLVED` | Competing or incomplete semantics; do not infer valid/invalid behavior. |
 | `DERIVED_BOUND` | A consequence of explicit counts/algorithm rules, not an independently approved cap. |
@@ -166,32 +174,33 @@ Candidate authority/status references: R-09 CONS text at
 
 ### 4.1 Header and record byte layout
 
-All multibyte integers below are big-endian under the candidate common rules.
+All multibyte integers below are big-endian under the approved C-01 Option A
+common rules.
 The header begins at CONS payload offset 0; record offsets are relative to the
-start of their record. These exact details remain `RECOMMENDED_FOR_APPROVAL`
-unless a row is explicitly identified as an accepted outer-container
-constraint.
+start of their record. C-01 Option A approves the framing fields and rules;
+C-03 Option A approves the listed type IDs. Proposed numeric limits remain
+unapproved.
 
-| Offset | Field | Width | Encoding / allowed value | Candidate validation | Status |
+| Offset | Field | Width | Encoding / allowed value | Validation rule | Status |
 |---:|---|---:|---|---|---|
-| 0 | Magic | 8 | ASCII `SPPCONS1` | Exact match | `RECOMMENDED_FOR_APPROVAL` |
-| 8 | Schema major | 2 | U16BE, `1` | Reject other values | `RECOMMENDED_FOR_APPROVAL` |
-| 10 | Schema minor | 2 | U16BE, `0` | Reject other values | `RECOMMENDED_FOR_APPROVAL` |
-| 12 | Header size | 4 | U32BE, `32` | Exact match | `RECOMMENDED_FOR_APPROVAL` |
-| 16 | Record count | 4 | U32BE | Must equal parsed record count; proposed max 65,536 | Layout: `RECOMMENDED_FOR_APPROVAL`; max: `RECOMMENDED_FOR_APPROVAL` |
-| 20 | Record-area length | 4 | U32BE | Must equal exact bytes after header | `RECOMMENDED_FOR_APPROVAL` |
-| 24 | Reserved | 8 | All zero | Reject nonzero | `RECOMMENDED_FOR_APPROVAL` |
-| 32 | First record | Variable | Consecutive records, no padding | End must equal `32 + recordAreaLength` and outer Section length | `RECOMMENDED_FOR_APPROVAL` |
+| 0 | Magic | 8 | ASCII `SPPCONS1` | Exact match | `MAINTAINER_APPROVED` — C-01 |
+| 8 | Schema major | 2 | U16BE, `1` | Reject other values | `MAINTAINER_APPROVED` — C-01 |
+| 10 | Schema minor | 2 | U16BE, `0` | Reject other values | `MAINTAINER_APPROVED` — C-01 |
+| 12 | Header size | 4 | U32BE, `32` | Exact match | `MAINTAINER_APPROVED` — C-01 |
+| 16 | Record count | 4 | U32BE | Must equal parsed record count; proposed max 65,536 | Layout: `MAINTAINER_APPROVED` — C-01; max: `RECOMMENDED_FOR_APPROVAL` |
+| 20 | Record-area length | 4 | U32BE | Must equal exact bytes after header | `MAINTAINER_APPROVED` — C-01 |
+| 24 | Reserved | 8 | All zero | Reject nonzero | `MAINTAINER_APPROVED` — C-01 |
+| 32 | First record | Variable | Consecutive records, no padding | End must equal `32 + recordAreaLength` and outer Section length | `MAINTAINER_APPROVED` — C-01 |
 
-| Record-relative offset | Field | Width | Encoding / allowed value | Candidate validation | Status |
+| Record-relative offset | Field | Width | Encoding / allowed value | Validation rule | Status |
 |---:|---|---:|---|---|---|
-| 0 | Type ID | 1 | `0` null; `1` bool; `2` int64; `3` binary64; `4` raw PHP string | Unknown IDs reject | `RECOMMENDED_FOR_APPROVAL` |
-| 1 | Reserved | 1 | Zero | Reject nonzero | `RECOMMENDED_FOR_APPROVAL` |
-| 2 | Reserved | 2 | U16BE zero | Reject nonzero | `RECOMMENDED_FOR_APPROVAL` |
-| 4 | Payload length | 4 | U32BE byte count | Must match type-specific length and available record bytes | `RECOMMENDED_FOR_APPROVAL` |
-| 8 | Payload | Declared length | Type-specific bytes | Must remain within the declared record area | `RECOMMENDED_FOR_APPROVAL` |
+| 0 | Type ID | 1 | `0` null; `1` bool; `2` int64; `3` binary64; `4` raw PHP string | Unknown IDs reject | `MAINTAINER_APPROVED` — C-03 |
+| 1 | Reserved | 1 | Zero | Reject nonzero | `MAINTAINER_APPROVED` — C-01 |
+| 2 | Reserved | 2 | U16BE zero | Reject nonzero | `MAINTAINER_APPROVED` — C-01 |
+| 4 | Payload length | 4 | U32BE byte count | Must match type-specific length and available record bytes | `MAINTAINER_APPROVED` — C-01/C-03; Float64 value acceptance remains C-05–C-07 |
+| 8 | Payload | Declared length | Type-specific bytes | Must remain within the declared record area | `MAINTAINER_APPROVED` — C-01/C-03; Float64 value acceptance remains C-05–C-07 |
 
-The candidate exact-length equation is
+The approved C-01 exact-length equation is
 `CONS_section_length = 32 + recordAreaLength`; each record consumes
 `8 + payloadLength`. Checked addition and multiplication must precede slicing,
 allocation, or integer conversion. Reject truncated headers/payloads, count
@@ -210,11 +219,12 @@ record whose endpoint exceeds the Section. ADR-001's 128 MiB Section and
 | Float | Eight-byte IEEE-754 binary64 big-endian | Length exactly eight; float acceptance choices below | Candidate default domain includes float, subject to float decision. |
 | Raw PHP string | Exactly the declared bytes | No UTF-8 validation or normalization; preserve NUL and arbitrary bytes | Candidate default domain permits strings; no requirement that all strings be valid source text. |
 
-The candidate float outcomes are listed separately below; status is not
-maintainer approval. Infinity remains unresolved, and the proposed rejection
-must not be treated as selected. Byte strings are hexadecimal, most-significant
-byte first. Each proposed golden-fixture outcome is explicit; none uses a
-combined “valid/unsupported” result.
+C-03 Option A establishes Float64 as a CONS type with an eight-byte binary64
+payload; it does not approve any Float64 value. The value outcomes below
+remain subject to C-05–C-07. Infinity remains unresolved, and the proposed
+rejection must not be treated as selected. Byte strings are hexadecimal,
+most-significant byte first. Each proposed golden-fixture outcome is explicit;
+none uses a combined “valid/unsupported” result.
 
 | Value | Proposed serialized bytes | Candidate classification and outcome | Proposed golden-fixture outcome |
 |---|---|---|---|
@@ -231,10 +241,11 @@ The constant-pool type inventory is independent of whether every type is
 allowed in parameter defaults. No array, object, resource, closure, or new
 binary type is defined by this candidate.
 
-Candidate ordering is type ID, then exact canonical raw payload bytes; int64
-and float ordering is by their serialized bytes. Duplicate `(type, payload)`
-records reject. These ordering and duplicate rules affect canonical bytes and
-are not D-04 by themselves.
+C-04 Option A approves ordering by type ID, then exact canonical raw payload
+bytes; int64 and Float64 ordering uses their serialized bytes subject to the
+unresolved Float64 value rules. The serialized Parser rejects duplicate
+encoded `(type ID, payload)` records. These rules do not determine
+compiler-pool semantic duplicate handling, which remains C-09.
 
 ### 4.3 Empty CONS choice
 
@@ -246,7 +257,17 @@ are not D-04 by themselves.
 
 **Decision C-01 — CONS framing and exact lengths**
 
-**Current classification:** `RECOMMENDED_FOR_APPROVAL`
+**Current classification:** `MAINTAINER_APPROVED`
+
+**Maintainer decision:** Option A — `MAINTAINER_APPROVED`.
+
+**Approved rule (Option A):** Adopt the §4.1 CONS header and record tables as
+written, including the big-endian integer encodings, 32-byte header, 8-byte
+record prefix, exact `CONS_section_length = 32 + recordAreaLength` equation,
+checked arithmetic before slicing/allocation/conversion, and rejection of
+truncated headers or payloads, count or record-area mismatches, type-length
+mismatches, out-of-range record endpoints, and trailing bytes. Proposed
+aggregate limits are not approved by this decision.
 
 **Priority:** `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` for complete CONS framing
 conformance.
@@ -254,9 +275,9 @@ conformance.
 **Authoritative references:** R-08/R-09 baseline and D-04; candidate bytes are
 `docs/specs/SPEC-SERIALIZED-CODE.md:31-78,137-147`.
 
-**Candidate rule:** Approve the tables above, BE integer encodings, exact
-`32 + recordAreaLength` length, checked arithmetic, and rejection of malformed
-or trailing data.
+**Candidate rule (approved under Option A):** Adopt the tables above, BE
+integer encodings, exact `32 + recordAreaLength` length, checked arithmetic,
+and rejection of malformed or trailing data.
 
 **Why:** Without a fixed header/record grammar, independent readers and writers
 cannot interoperate.
@@ -275,12 +296,18 @@ serializer emits exact bytes; verifier consumes parsed indexes only.
 **Rationale:** Fixed widths and exact length checks are simple to validate and
 fit the accepted outer bounds.
 
-**Remains unresolved:** Empty-pool choice, float acceptance, default value
-eligibility, and proposed aggregate limits.
+**Remains unresolved:** Float value acceptance, default value eligibility,
+and proposed aggregate limits. The empty-pool choice is recorded under C-02.
 
 **Decision C-02 — Empty CONS representation**
 
-**Current classification:** `RECOMMENDED_FOR_APPROVAL`
+**Current classification:** `MAINTAINER_APPROVED`
+
+**Maintainer decision:** Option A — `MAINTAINER_APPROVED`.
+
+**Approved rule (Option A):** A valid empty CONS pool is a 32-byte header
+with zero records and zero record-area length. A zero-byte outer payload is
+invalid. Any CONS reference must still resolve to an in-range record.
 
 **Priority:** `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` for the empty-pool CONS
 case only; it does not block parsing non-empty CONS pools.
@@ -290,8 +317,8 @@ schemas; candidate
 `docs/specs/SPEC-SERIALIZED-CODE.md:42-58`;
 status `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:274-277`.
 
-**Candidate rule:** 32-byte header, zero records, zero record area; zero-byte
-outer payload invalid.
+**Candidate rule (approved under Option A):** 32-byte header, zero records,
+zero record area; zero-byte outer payload invalid.
 
 **Why:** Empty CONS is distinct from a missing required Section and determines
 whether zero-constant Programs have a representation.
@@ -317,19 +344,29 @@ with no executable work is useful.
 
 **Decision C-03 — CONS types and raw strings**
 
-**Current classification:** `RECOMMENDED_FOR_APPROVAL`
+**Current classification:** `MAINTAINER_APPROVED`
+
+**Maintainer decision:** Option A — `MAINTAINER_APPROVED`.
+
+**Approved rule (Option A):** The CONS type registry contains null with a
+zero-byte payload; bool with one byte, exactly `00` or `01`; signed int64 as
+eight-byte two's-complement big-endian; Float64 as an eight-byte IEEE-754
+binary64 big-endian type; and raw PHP strings as exactly the declared bytes,
+without UTF-8 validation or normalization. Strings preserve NUL and arbitrary
+bytes, including invalid UTF-8. Float64 is established as a CONS record type
+only; no Float64 value acceptance policy is approved.
 
 **Priority:** `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` for complete candidate
 CONS type-inventory and raw-string conformance.
 
 **Candidate reference:** `docs/specs/SPEC-SERIALIZED-CODE.md:59-106`.
 
-**Candidate rule:** The candidate inventory includes five type IDs, including
-Float64, with the exact encodings in §4.2; strings are arbitrary PHP bytes,
-including NUL and invalid UTF-8. C-03 decides whether Float64 exists as a CONS
-record type. It does not by itself decide whether Profile 1.0 accepts any
-Float64 values; C-05 through C-07 govern value-level behavior only if Float64
-is included.
+**Candidate rule (approved under Option A):** The candidate inventory includes
+five type IDs, including Float64, with the exact encodings in §4.2; strings
+are arbitrary PHP bytes, including NUL and invalid UTF-8. C-03 decides whether
+Float64 exists as a CONS record type. It does not by itself decide whether
+Profile 1.0 accepts any Float64 values; C-05 through C-07 govern value-level
+behavior only if Float64 is included.
 
 **Why:** Type inventory and byte treatment determine payload lengths,
 canonical sort keys, and default references.
@@ -350,25 +387,33 @@ serializer preserves raw string bytes; verifier checks index existence.
 **Prerequisite / applicability:** C-03 is the prerequisite for deciding
 whether C-05, C-06, and C-07 have an active Profile 1.0 value policy. If
 C-03 excludes Float64, those decisions have no active encoding to govern;
-their future-profile policy may still be recorded separately.
+their future-profile policy may still be recorded separately. C-03 Option A
+includes Float64, so C-05 is now eligible for Profile 1.0 review; C-05
+through C-07 remain undecided.
 
 **Rationale:** This avoids conflating pool representation with use-site policy.
 
-**Remains unresolved:** Whether C-03 includes Float64 and, if it does, the
-value-level rules under C-05–C-07; which values are eligible as defaults
-remains separate.
+**Remains unresolved:** Float64 value-level rules under C-05–C-07; which
+values are eligible as defaults remains separate.
 
 **Decision C-04 — CONS ordering and duplicate encoded records**
 
-**Current classification:** `RECOMMENDED_FOR_APPROVAL`
+**Current classification:** `MAINTAINER_APPROVED`
+
+**Maintainer decision:** Option A — `MAINTAINER_APPROVED`.
+
+**Approved rule (Option A):** Serialized CONS records are ordered by type ID
+and then selected canonical payload bytes. The Parser rejects duplicate
+encoded `(type ID, payload)` records. This does not decide compiler-pool
+semantic duplicate handling, which remains C-09.
 
 **Priority:** `BLOCKS_WIRE_FORMAT_IMPLEMENTATION`
 
 **Candidate reference:** `docs/specs/SPEC-SERIALIZED-CODE.md:137-147`.
 
-**Candidate rule:** Sort records by type ID, then the selected canonical
-payload bytes. The serialized Parser rejects duplicate encoded records under
-the selected type/payload identity.
+**Candidate rule (approved under Option A):** Sort records by type ID, then
+the selected canonical payload bytes. The serialized Parser rejects duplicate
+encoded records under the selected type/payload identity.
 
 **Why:** Canonical ordering determines stable constant indexes; duplicate
 encoded records must not create multiple indexes for the same encoded value.
@@ -428,9 +473,9 @@ parameter-default references; static: all operands/default references must
 remain valid; Runtime: no value behavior changes.
 
 **Parser / Serializer / Verifier:** Parser rejects duplicate encoded records
-if C-04's candidate canonical-format rule is approved; that parser rule is
-separate from this compiler-pool decision. Serializer applies A or B before
-writing bytes; verifier uses the resulting indexes.
+under the canonical-format rule approved by C-04 Option A; that parser rule
+is separate from this compiler-pool decision. Serializer applies A or B
+before writing bytes; verifier uses the resulting indexes.
 
 **Identity requirement:** The semantic key is always the selected canonical
 type ID plus the bytes the selected serializer would emit, never PHP loose
@@ -456,8 +501,8 @@ pre-serialization rejection, and the C-03/C-05–C-07 choices that determine
 which Float64 encodings can participate in identity.
 
 **Prerequisite relationship:** C-09 must follow C-03 and C-05–C-07 for the
-active canonical constant encodings. C-04 remains a separate Parser decision;
-neither C-04 nor C-09 is a prerequisite for the other.
+active canonical constant encodings. C-04 Option A is the approved, separate
+Parser decision; neither C-04 nor C-09 is a prerequisite for the other.
 
 **Decision C-05 — Finite Float64 values and canonical signed zero**
 
@@ -470,8 +515,10 @@ framing or non-float constant parsing.
 **Candidate reference:** `docs/specs/SPEC-SERIALIZED-CODE.md:113-125`.
 
 **Prerequisite / applicability:** C-05 is active for Profile 1.0 only if
-C-03 includes Float64. C-03 is therefore the prerequisite for an active
-C-05 vote; C-05 does not become a prerequisite for C-03.
+C-03 includes Float64. C-03 Option A includes Float64, so this prerequisite
+is satisfied and C-05 is eligible for Maintainer review. No Float64 value
+acceptance or signed-zero behavior is approved by C-03. C-05 does not become
+a prerequisite for C-03.
 
 **Candidate rule:** If C-03 includes Float64, finite values use IEEE-754
 binary64 big-endian. The candidate bytes are `+0 =
@@ -521,10 +568,10 @@ Verifier never selects a Float64 pool index in Profile 1.0 under C.
 **Rationale:** Preserves source-observable IEEE signed-zero distinction and
 candidate determinism.
 
-**Remains unresolved:** Whether C-03 includes Float64, whether C-05 chooses
-A, B, or C, and the exact finite/signed-zero policy if it chooses A or B.
-C-06/C-07 remain conditional and inactive under C-05 Option C. Default
-eligibility remains separate and follows F-05.
+**Remains unresolved:** Whether C-05 chooses A, B, or C, and the exact
+finite/signed-zero policy if it chooses A or B. C-06/C-07 remain conditional
+and inactive under C-05 Option C. Default eligibility remains separate and
+follows F-05.
 
 **Decision C-06 — Positive and negative infinity**
 
@@ -2822,12 +2869,29 @@ float cases only when C-03 includes Float64 and C-05 enables Float64 values;
 they do not block CONS framing or parsing other constant types. The same
 scope limitation is stated in each affected card.
 
+### Recorded Maintainer decisions
+
+Recorded on 2026-12-08 against Revision 1.11, SHA-256
+`e2065d3d41a5be9a93d9ac8f54b555bfddc99714671dfecb6c7e2745e20f7766`,
+at commit `d9db35df71da3cabd8151c2b1059917790dade94`:
+
+| Decision | Selected option | Maintainer status |
+|---|---|---|
+| C-01 — CONS framing and exact lengths | A | `MAINTAINER_APPROVED` |
+| C-02 — Empty CONS representation | A | `MAINTAINER_APPROVED` |
+| C-03 — CONS types and raw strings | A | `MAINTAINER_APPROVED` |
+| C-04 — CONS ordering and duplicate encoded records | A | `MAINTAINER_APPROVED` |
+
+These approvals adopt the complete Option A candidate rules recorded in the
+corresponding cards. They do not approve C-05, C-06, C-07, F-05, or C-09 and
+do not grant Phase 3 or Phase 4 implementation authorization.
+
 | ID | Topic | Primary classification | Priority |
 |---|---|---|---|
-| C-01 | CONS framing and exact lengths | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
-| C-02 | Empty CONS representation | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
-| C-03 | CONS type inventory, Float64 presence, and raw strings | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
-| C-04 | CONS ordering and duplicate encoded records | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
+| C-01 | CONS framing and exact lengths | `MAINTAINER_APPROVED` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
+| C-02 | Empty CONS representation | `MAINTAINER_APPROVED` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
+| C-03 | CONS type inventory, Float64 presence, and raw strings | `MAINTAINER_APPROVED` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
+| C-04 | CONS ordering and duplicate encoded records | `MAINTAINER_APPROVED` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
 | C-05 | Basic Float64 support and signed zero, conditional on C-03 | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
 | C-06 | Positive/negative infinity, conditional on C-03/C-05 | `UNRESOLVED` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
 | C-07 | NaN, conditional on C-03/C-05 | `RECOMMENDED_FOR_APPROVAL` | `BLOCKS_WIRE_FORMAT_IMPLEMENTATION` |
@@ -2874,12 +2938,19 @@ in this index, with one primary classification and one priority category.
 Accepted sub-rules are listed separately in cards such as K-01 and F-06; they
 are not a second primary classification for the candidate decision.
 
+**Classification totals:** `UNRESOLVED` 22; `RECOMMENDED_FOR_APPROVAL` 16;
+`MAINTAINER_APPROVED` 5; `DEFERRED` 1. **Total: 44.**
+
+**Priority totals:** `BLOCKS_STATIC_VALIDATION` 21;
+`BLOCKS_WIRE_FORMAT_IMPLEMENTATION` 19; `CAN_BE_DEFERRED_TO_RUNTIME` 3;
+`INFORMATIONAL` 1. **Total: 44.**
+
 ## 13. Decision dependency matrix
 
 | Decisions | Primary domain | Independently answerable? | Implementation dependency / relationship | Runtime-only effect |
 |---|---|---|---|---|
-| C-01, C-02, C-04, S-01, F-01, F-02, F-04, K-04, X-01 | Wire-format framing/canonicalization and Section structure | Yes, each schema/presence rule is a separate decision | Section inventory (X-01) and FUNC/stream presence mapping (F-02) must agree; C-04 remains the Parser's duplicate encoded-record rule. Selected layouts constrain parsing but do not approve one another | None by themselves |
-| C-03, C-05–C-07 | CONS type inventory and conditional Float64 canonicalization | Yes; type existence, finite/signed-zero rules, and exceptional values are distinct decisions with conditional applicability | C-03 is a prerequisite for active C-05. C-05 is then a prerequisite for active C-06/C-07. If C-03 excludes Float64, C-05–C-07 have no active Profile 1.0 encoding; C-05 Option C also makes C-06/C-07 inactive. No reciprocal edge or joint group is implied. C-09 uses the resulting canonical encodings, but C-04 remains a separate Parser rule | Runtime arithmetic semantics remain separate |
+| C-01, C-02, C-04, S-01, F-01, F-02, F-04, K-04, X-01 | Wire-format framing/canonicalization and Section structure | Yes, each schema/presence rule is a separate decision | C-01, C-02, and C-04 are resolved as Option A and `MAINTAINER_APPROVED`; the other listed decisions remain separate. Section inventory (X-01) and FUNC/stream presence mapping (F-02) must agree. C-04 remains the Parser's duplicate encoded-record rule and does not decide compiler-pool behavior under C-09. Selected layouts constrain parsing but do not approve one another | None by themselves |
+| C-03, C-05–C-07 | CONS type inventory and conditional Float64 canonicalization | Yes; type existence, finite/signed-zero rules, and exceptional values are distinct decisions with conditional applicability | C-03 Option A is resolved and establishes Float64 as a CONS type; its prerequisite for C-05 is satisfied, making C-05 eligible for review but still undecided. C-05 is then a prerequisite for active C-06/C-07. C-05 Option C makes C-06/C-07 inactive. No reciprocal edge or joint group is implied. C-09 uses the resulting canonical encodings, but C-04 remains a separate Parser rule and is not a C-09 prerequisite | Runtime arithmetic semantics remain separate |
 | C-09 | Compiler-pool semantic duplicate identity | Yes | C-09 is downstream of C-03 and, for active Float64 identity, C-05–C-07. C-04 is a separate Parser duplicate-record decision and is not a prerequisite for C-09; neither decision creates a reciprocal edge | No Runtime value behavior changes |
 | S-02, S-05 | Stored Function identity and source-name resolution | Yes; they are distinct, but S-05 depends on S-02's final canonical identity target | S-02 is a prerequisite for S-05 final canonical target comparison. S-05's namespace, alias, and import resolution does not redefine S-02's stored bytes. Leading-`\` import support remains unresolved for a future expanded option. | Runtime registration timing remains separate |
 | S-03 | Variable symbol identity | Yes, independently from Function resolution | S-03 may be reviewed independently of S-02/S-05; it is a joint-review input to K-01 because K-01's Unit Slot payload and symbol validation involve category-2 names | Runtime variable-cell binding remains separate |
@@ -2908,7 +2979,7 @@ group's result.
 
 | Prerequisite | Downstream decision | Applicability |
 |---|---|---|
-| C-03 | C-05 | C-05 is active only if C-03 includes Float64 |
+| C-03 | C-05 | Satisfied by approved C-03 Option A, which includes Float64; C-05 is eligible for review but undecided |
 | C-05 | C-06, C-07 | Active only if C-05 selects finite-value support |
 | C-03, C-05, and the applicable C-06/C-07 result | C-09 | Required to determine active canonical Float64 encodings and C-09's semantic key |
 | C-03 and the active C-05–C-07 result | F-05 | Required only for valid default-eligible Float64 types |
@@ -2941,8 +3012,10 @@ This is a proposal, not an authorized implementation plan:
 
 1. Confirm baseline classifications and preserve D-01–D-06.
 2. Decide CONS/SYMB/FUNC/CODE frame layouts, exact lengths, empty forms, and
-   section presence. Decide C-03 Float64 type existence, then C-05 finite and
-   signed-zero behavior. If Float64 values are enabled, decide C-06 Infinity
+   section presence. C-01, C-02, and C-04 are resolved as Option A;
+   C-03 Option A establishes the Float64 type and is also resolved.
+   C-05 is now eligible for review but remains undecided. Decide C-05 finite
+   and signed-zero behavior. If Float64 values are enabled, decide C-06 Infinity
    and then C-07 NaN. C-06/C-07 are inactive for Profile 1.0 if C-03 excludes
    Float64 or C-05 rejects all Float64 values. Under C-05 Option C, Type ID `3`
    is unknown/unsupported if C-03 excludes it and recognized-but-forbidden if
@@ -2984,9 +3057,9 @@ This is a proposal, not an authorized implementation plan:
 
 ## 15. Authorization boundary
 
-This is a decision-preparation document only. It approves no proposal,
-modifies no accepted ADR/specification, and grants no Phase 3 or Phase 4
-authorization. D-01 through D-06 remain unchanged. No proposed numeric limit
-other than the already accepted 16 MiB complete CODE Section maximum is
-promoted. No implementation, benchmark, fixture, test, or runtime work was
-performed.
+This is a decision-preparation document that records explicit Maintainer
+approval only for C-01 through C-04 Option A. It modifies no accepted
+ADR/specification and grants no Phase 3 or Phase 4 authorization. D-01 through
+D-06 remain unchanged. No proposed numeric limit other than the already
+accepted 16 MiB complete CODE Section maximum is promoted. No implementation,
+benchmark, fixture, test, or Runtime work was performed.
