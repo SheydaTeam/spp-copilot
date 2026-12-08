@@ -2,9 +2,9 @@
 
 - **Status:** `READY_FOR_MAINTAINER_REVIEW`
 - **Project status:** `PHASE_3_BLOCKED`
-- **Document revision:** 1.10
+- **Document revision:** 1.11
 - **Prepared:** 2026-12-08
-- **Repository snapshot reviewed:** `f0e9b8bbc06a6b38951c25ee0c722e8e4fdb1b1b`
+- **Repository snapshot reviewed:** `380608a7598a04265018297c94151b50016e22d5`
 - **Phase 3 implementation authorization:** NOT GRANTED
 - **Phase 4 authorization:** NOT GRANTED
 - **Individually answerable decisions:** 44
@@ -347,9 +347,10 @@ serializer preserves raw string bytes; verifier checks index existence.
 
 **Recommended option:** A; keep default eligibility a separate decision.
 
-**Dependencies:** C-05, C-06, and C-07 are conditional on this type-inventory
-decision. If C-03 excludes Float64, none has an active Profile 1.0 encoding
-to govern; their future-profile policy may still be recorded separately.
+**Prerequisite / applicability:** C-03 is the prerequisite for deciding
+whether C-05, C-06, and C-07 have an active Profile 1.0 value policy. If
+C-03 excludes Float64, those decisions have no active encoding to govern;
+their future-profile policy may still be recorded separately.
 
 **Rationale:** This avoids conflating pool representation with use-site policy.
 
@@ -454,6 +455,10 @@ rejection can be deterministic; the maintainer must choose.
 pre-serialization rejection, and the C-03/C-05–C-07 choices that determine
 which Float64 encodings can participate in identity.
 
+**Prerequisite relationship:** C-09 must follow C-03 and C-05–C-07 for the
+active canonical constant encodings. C-04 remains a separate Parser decision;
+neither C-04 nor C-09 is a prerequisite for the other.
+
 **Decision C-05 — Finite Float64 values and canonical signed zero**
 
 **Current classification:** `RECOMMENDED_FOR_APPROVAL`
@@ -464,9 +469,9 @@ framing or non-float constant parsing.
 
 **Candidate reference:** `docs/specs/SPEC-SERIALIZED-CODE.md:113-125`.
 
-**Dependency:** This decision is active for Profile 1.0 only if C-03 includes
-Float64. If C-03 excludes it, C-05 has no active Profile 1.0 encoding to
-govern.
+**Prerequisite / applicability:** C-05 is active for Profile 1.0 only if
+C-03 includes Float64. C-03 is therefore the prerequisite for an active
+C-05 vote; C-05 does not become a prerequisite for C-03.
 
 **Candidate rule:** If C-03 includes Float64, finite values use IEEE-754
 binary64 big-endian. The candidate bytes are `+0 =
@@ -531,10 +536,10 @@ support (Option A or B);
 otherwise this is inactive for Profile 1.0 and does not block framing or
 other constant types.
 
-**Dependency:** C-06 is an active Profile 1.0 value decision only if C-03
-includes Float64 and C-05 selects finite-value support (Option A or B). If
-either condition fails, any Infinity choice is future-profile policy, not an
-additional Profile 1.0 requirement.
+**Prerequisites / applicability:** C-06 is active for Profile 1.0 only after
+C-03 includes Float64 and C-05 selects finite-value support (Option A or B).
+Both C-03 and C-05 are prerequisites for an active C-06 vote. If either
+condition fails, any Infinity choice is future-profile policy.
 
 **Candidate reference:** `docs/specs/SPEC-SERIALIZED-CODE.md:113-134`;
 status `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:36,157-159`.
@@ -581,10 +586,10 @@ support (Option A or B);
 otherwise this is inactive for Profile 1.0 and does not block framing or
 other constant types.
 
-**Dependency:** C-07 is an active Profile 1.0 value decision only if C-03
-includes Float64 and C-05 selects finite-value support (Option A or B).
-Otherwise any NaN policy is future-profile policy, not an additional Profile
-1.0 requirement.
+**Prerequisites / applicability:** C-07 is active for Profile 1.0 only after
+C-03 includes Float64 and C-05 selects finite-value support (Option A or B).
+Both C-03 and C-05 are prerequisites for an active C-07 vote. Otherwise any
+NaN policy is future-profile policy.
 
 **Candidate reference:** `docs/specs/SPEC-SERIALIZED-CODE.md:120-135`;
 status `docs/reports/PHASE-3-R08-R09-DECISION-PACKAGE.md:36,85`.
@@ -670,6 +675,12 @@ are not permitted in parameter defaults.
 **Remains unresolved:** Whether pool expressiveness is independent of default
 eligibility; F-05 remains the sole decision on the exact default type set,
 subject to the selected CONS type inventory and value rules.
+
+**Joint-decision relationship:** C-08 and F-05 are a joint decision pair:
+neither is a genuine prerequisite for the other, but their outcomes must be
+evaluated together. C-03 and, for active Float64 use, C-05–C-07 are
+prerequisites for defining the F-05 input, but C-08 itself remains a separate
+pool-versus-use-site relationship vote.
 
 ## 5. SYMB decisions and proposed layout
 
@@ -864,6 +875,10 @@ candidate's byte-stable rule.
 alternative grammar if offered, and source-form resolution delegated to S-05.
 Non-ASCII support is intentionally rejected by Option A, not established as
 PHP-wide behavior.
+
+**Prerequisite relationship:** S-02 is the prerequisite for S-05's stored
+identity target. S-05 does not redefine or revise S-02; its source-form
+mapping must consume the resolved canonical identity.
 
 **Decision S-03 — Variable symbol identity**
 
@@ -1094,6 +1109,11 @@ multiple namespace declarations, bracketed forms, mixed forms, non-ASCII names,
 and dynamic callables. Whether a leading `\` import target should be accepted
 and normalized in a later expanded Option B remains unresolved. These are
 profile choices, not claims of unrestricted PHP compatibility.
+
+**Prerequisite relationship:** S-05 is downstream of S-02 for canonical target
+comparison, but source-form mapping and S-02's exact stored grammar must be
+reviewed together. S-05 is not a prerequisite for deciding S-02's stored
+lexical identity.
 
 ## 6. FUNC decisions and proposed layout
 
@@ -1353,6 +1373,11 @@ reopen or narrow D-03.
 **Remains unresolved:** The exact type-set decision; C-08's relationship;
 whether arrays and other PHP constant-expression defaults are excluded from
 Profile 1.0; and later-profile array/expression formats.
+
+**Joint-decision relationship:** F-05 and C-08 must be evaluated together.
+Neither is a genuine prerequisite for the other. C-03 and, for active
+Float64 use, C-05–C-07 are prerequisites for determining the valid input
+types available to F-05.
 
 **Decision F-06 — Function Slot and parameter-to-slot mapping**
 
@@ -2854,22 +2879,61 @@ are not a second primary classification for the candidate decision.
 | Decisions | Primary domain | Independently answerable? | Implementation dependency / relationship | Runtime-only effect |
 |---|---|---|---|---|
 | C-01, C-02, C-04, S-01, F-01, F-02, F-04, K-04, X-01 | Wire-format framing/canonicalization and Section structure | Yes, each schema/presence rule is a separate decision | Section inventory (X-01) and FUNC/stream presence mapping (F-02) must agree; C-04 remains the Parser's duplicate encoded-record rule. Selected layouts constrain parsing but do not approve one another | None by themselves |
-| C-03, C-05–C-07, C-09 | CONS type inventory, conditional Float64 canonicalization, and compiler-pool identity | Yes; type existence, finite/signed-zero rules, exceptional values, and compiler duplicate handling are distinct decisions with conditional applicability | Decide C-03, then C-05, then C-06/C-07. If C-03 excludes Float64, Type ID `3` is unknown/unsupported. If C-03 includes it but C-05 Option C rejects all Float64 values, Type ID `3` remains recognized and every record is forbidden. C-06/C-07 are inactive under C-05 Option C. Otherwise C-06/C-07 determine which exceptional encodings exist. C-09 uses `(type ID, selected canonical payload bytes)` after these choices for both interning and rejection. C-04 independently governs duplicate encoded records during parsing. No dependency implies approval | Runtime arithmetic semantics remain separate |
-| S-02, S-03, S-05 | Cross-Section identity and static name resolution | Yes; S-03 is independent of Function resolution | Decide exact S-02 stored Function grammar. S-05 separately settles alias grammar, namespace shape, and import-target resolution; it may then pass the resolved source target to S-02 for canonicalization and cannot redefine S-02's stored bytes. Option A uses absolute import targets, rejects leading-`\` import targets. The Unit namespace does not prefix or rewrite imported targets; aliases remain scoped to the Unit's import context. Leading-`\` import support remains unresolved for a future expanded option. Exact S-03 variable-symbol grammar is independent of S-05 | Runtime registration timing and variable-cell binding remain separate |
+| C-03, C-05–C-07 | CONS type inventory and conditional Float64 canonicalization | Yes; type existence, finite/signed-zero rules, and exceptional values are distinct decisions with conditional applicability | C-03 is a prerequisite for active C-05. C-05 is then a prerequisite for active C-06/C-07. If C-03 excludes Float64, C-05–C-07 have no active Profile 1.0 encoding; C-05 Option C also makes C-06/C-07 inactive. No reciprocal edge or joint group is implied. C-09 uses the resulting canonical encodings, but C-04 remains a separate Parser rule | Runtime arithmetic semantics remain separate |
+| C-09 | Compiler-pool semantic duplicate identity | Yes | C-09 is downstream of C-03 and, for active Float64 identity, C-05–C-07. C-04 is a separate Parser duplicate-record decision and is not a prerequisite for C-09; neither decision creates a reciprocal edge | No Runtime value behavior changes |
+| S-02, S-05 | Stored Function identity and source-name resolution | Yes; they are distinct, but S-05 depends on S-02's final canonical identity target | S-02 is a prerequisite for S-05 final canonical target comparison. S-05's namespace, alias, and import resolution does not redefine S-02's stored bytes. Leading-`\` import support remains unresolved for a future expanded option. | Runtime registration timing remains separate |
+| S-03 | Variable symbol identity | Yes, independently from Function resolution | S-03 may be reviewed independently of S-02/S-05; it is a joint-review input to K-01 because K-01's Unit Slot payload and symbol validation involve category-2 names | Runtime variable-cell binding remains separate |
 | S-04 | Cross-Section identity / deterministic IDs | Yes | Must precede deterministic Unit ID assignment in K-02 | Filesystem path resolution is not implied |
-| F-03, F-07, X-02 | Cross-Section structure and static Function linking | Yes, but linked validation depends on each result | F-03 references S-02 canonical stored identities; S-05 maps source forms before comparison. F-07's duplicate-descriptor rejection remains a recommendation. X-02 requires exactly one resolved descriptor and static arity; unresolved S-02/S-05 mappings cannot be replaced by Runtime lookup | Runtime activation and registration timing remain R-02 |
+| F-03, F-07, X-02 | Cross-Section structure and static Function linking | Joint decision group; each result affects the other | F-03, F-07, and X-02 are evaluated together because descriptor symbol/owner validity, duplicate identity, and exact call target/arity must agree. Neither F-03 nor F-07 nor X-02 is a genuine prerequisite for another member of the group; S-02 and S-05 are prerequisites for the group's final source-to-descriptor mapping | Runtime activation and registration timing remain R-02 |
 | X-03 | Serialized METHOD_CALL profile boundary and conditional method-call resolution | Yes for the profile boundary; Option B implementation dependencies are conditional | X-01 governs Section support, including current CLAS exclusion. S-01 is relevant if a method reference uses SYMB. S-02/F-03/F-07/X-02 apply only if a later approved model maps method identities to Function identities/descriptors and their call rules; S-05 applies only if that model reuses its namespace/import rules. S-03 has no established method-identity dependency. Option B requires an explicit method-symbol representation and descriptor/member mapping, plus a CLAS decision if needed; no such future decisions or IDs are created here. ADR-013 remains the accepted opcode constraint | Option A adds no dispatch; Option B requires a separate executable Runtime contract |
-| C-08, F-05 | Static constant-use validation | C-08 relationship and F-05 exact type set are separate votes | F-05 selects the exact default-eligible set under C-08, but cannot override C-03 type presence or C-05–C-07 record validity. Float64 is default-eligible only under the selected prior Float64 decisions; arrays/expressions remain an explicit open question. CONS framing/record parsing does not depend on either vote | Runtime default evaluation is not specified |
-| K-01, S-03 | Unit Slot structure, repeated references, Unit locals, and variable-symbol identity | Yes; the K-01 bundle and S-03 grammar are distinct decisions, but repeated-reference and opcode choices within K-01 are not independent sub-votes | D-02 explicitly says Unit and Function Local Slots are owner-local indexes bound to active Scope variable cells; no additional same-name/same-cell or activation/request/include clause is established in the accepted record. D-06 approves four-byte Slot records. S-03 supplies candidate variable-symbol grammars and unresolved special-variable alternatives. K-01 has exactly three bundled A/B/C combinations for repeated references and Unit `0x02`/`0x03`: A rejects repeats and permits locals, B permits repeats and locals subject to a separate Scope-cell contract, C rejects repeats and requires zero Slots and rejects locals. No mixed combination is authorized. Function local-index validation remains unchanged. | D-02 architecture is accepted; Runtime details not stated by D-02 and Scope/activation mechanics remain unresolved |
-| K-02, K-03, K-05, V-01, V-05, V-06 | Cross-Section structure and static Unit verification | Yes, each acceptance/semantic rule is separately answerable | Complete Unit verification needs Unit identity/source rules (K-02), minimum inventory (K-03), empty-stream policy (K-05), initial height (V-01), end behavior (V-05), and normal-end height (V-06) | Entry selection remains R-01 |
-| V-02, V-07–V-11 | Static terminal stack verification | Yes; owner kind and each terminal's pre-height/residual policy are separate votes | Complete terminal verification requires RETURN owner/height decisions (V-02, V-07, V-08), THROW owner/height decisions (V-09, V-10), and HALT pre-height (V-11). Residual-value policy is part of each height decision, not a separate vote | Throwable type checking remains separately deferred by V-04 |
-| V-13 | Static reachability policy | Yes, independently answerable | Applying the policy requires the selected stream inventory/root and decoding rules (K-03, K-05, V-01); it does not depend on terminal pre-height decisions | None |
-| V-14 | Complete Unit-stream branch-target boundary policy | Yes, independently answerable for the Unit extension; Function target boundaries are derived from ADR-013 | Applying the policy requires selected CODE layout and Unit inventory/stream ranges (K-01, K-02, K-03, K-05) and decoding. The Unit decision covers opcode-start versus operand-byte targets, same-Unit confinement, and exclusive-end handling. If the exclusive end is permitted, Unit completion rules (V-05/V-06) are dependencies. This does not reopen Function-stream rules | None |
+| C-08, F-05 | Static constant-use validation | Joint decision group; neither is a prerequisite for the other | C-08 and F-05 must be evaluated together. C-03 and, for active Float64 use, C-05–C-07 are prerequisites for defining the valid input types considered by F-05. CONS framing/record parsing does not depend on this pair | Runtime default evaluation is not specified |
+| K-01, S-03 | Unit Slot structure, repeated references, Unit locals, and variable-symbol identity | Joint decision group; neither is a prerequisite for the other | K-01 and S-03 are evaluated together because Unit Slot payload, repeated-reference, and symbol grammar interact. K-01 retains one complete bundle for repeated-reference/local-opcode policy; no mixed sub-vote or reciprocal prerequisite edge is introduced | D-02 architecture is accepted; Runtime Scope-cell binding and activation mechanics remain unresolved |
+| K-02, K-03, K-05, V-01, V-05, V-06 | Cross-Section structure and static Unit verification | Joint decision group | Complete Unit verification requires these decisions to agree, but no member is treated as a prerequisite for every other member. V-05 and V-06 are themselves a conditional normal-completion pair; V-05/V-06 applicability is considered with K-05 and V-01. | Entry selection remains R-01 |
+| V-02, V-07, V-08 | Static RETURN terminal verification | Prerequisite V-02, then separate V-07/V-08 choices | V-02 is a prerequisite for applying V-07/V-08 because owner kind is selected first. V-07 and V-08 remain independent of each other once V-02 is selected | RETURN delivery remains separate |
+| V-09, V-10 | Static THROW terminal verification | Prerequisite V-09, then V-10 | V-09 is a prerequisite for applying V-10 owner-specific height policy. V-04 remains separately deferred for Runtime type checking | Throwable type checking remains separately deferred |
+| V-11 | Static HALT terminal verification | Independently answerable; Unit-only provenance accepted | HALT is accepted as Unit-only; V-11 does not depend on V-02/V-07–V-10 or V-05/V-06, except that normal Unit completion remains separate from HALT | HALT Runtime behavior remains separate |
+| V-13 | Static reachability policy | Yes, after prerequisites | K-03, K-05, and V-01 are prerequisites for determining stream inventory, empty-stream policy, and root height. V-13 does not depend on terminal pre-height decisions | None |
+| V-14 | Complete Unit-stream branch-target boundary policy | Yes, after prerequisites/conditional applicability | K-01, K-02, K-03, and K-05 are prerequisites for the Unit target set. V-05/V-06 are conditionally applicable if exclusive-end behavior is permitted. V-14 does not reopen Function-stream rules | None |
 | R-01 | Runtime-only selection boundary | Yes | Does not block static validation of all serialized Units | Selection authority and which eligible Unit runs are Runtime concerns |
 | R-02 | Runtime-only registration behavior | Yes | Does not replace X-02's static target resolution or descriptor uniqueness | Registration timing, activation, collisions, and conditional declarations are Runtime concerns |
 
 Dependencies constrain implementation sequencing only. They neither merge
 the decisions nor grant approval to a dependent rule.
+
+### Prerequisite graph and joint-decision groups
+
+The dependency model below separates directed prerequisites from decisions
+that must be evaluated together. It does not approve an edge or a joint
+group's result.
+
+| Prerequisite | Downstream decision | Applicability |
+|---|---|---|
+| C-03 | C-05 | C-05 is active only if C-03 includes Float64 |
+| C-05 | C-06, C-07 | Active only if C-05 selects finite-value support |
+| C-03, C-05, and the applicable C-06/C-07 result | C-09 | Required to determine active canonical Float64 encodings and C-09's semantic key |
+| C-03 and the active C-05–C-07 result | F-05 | Required only for valid default-eligible Float64 types |
+| S-02 | S-05 | S-05 must compare resolved source names to the final S-02 stored identity |
+| S-02, S-05 | F-03, F-07, X-02 | Joint static-linking group; source resolution must be final before exact descriptor/call resolution |
+| S-04 | K-02 | K-02 Unit ID derivation uses S-04 source identity |
+| V-02 | V-07, V-08 | V-02 owner kind is required before V-07/V-08 owner-specific height policy |
+| V-09 | V-10 | V-09 owner kind is required before V-10 owner-specific height policy |
+| K-03, K-05, V-01 | V-13 | Stream inventory, empty-stream policy, and root height determine reachability roots |
+| K-01, K-02, K-03, K-05 | V-14 | Unit layout and inventory prerequisites; V-05/V-06 are conditional if exclusive-end behavior is permitted |
+| V-05 | V-14 | Conditional when V-14 Option B permits the exclusive Unit-stream end |
+
+| Joint-decision group | Relationship | Genuine prerequisite edges |
+|---|---|---|
+| C-08, F-05 | Evaluate pool/default policy and default type set together | None between C-08 and F-05; C-03 and active C-05–C-07 results are external prerequisites for Float64 input to F-05 |
+| F-03, F-07, X-02 | Descriptor identity, duplicate identity, and static call resolution must agree | External prerequisites S-02 and S-05; no member is a prerequisite for another member |
+| K-01, S-03 | Slot payload/ordinal, repeated references, local opcodes, and variable-symbol identity interact | None between K-01 and S-03 |
+| K-03, K-05, V-01, V-05, V-06 | Complete Unit inventory, empty-stream, root-height, normal-end, and final-height policy must be reviewed together | None reciprocal; V-05's normal-completion result determines whether V-06 is active |
+| V-07, V-08 | Independent RETURN flag height policies | Both follow prerequisite V-02; no edge between V-07 and V-08 |
+| F-03, F-07, X-02, R-02 | Static linking and Runtime registration activation are separate, but must not be modeled as reciprocal static/Runtime prerequisites | R-02 does not become a prerequisite for static target resolution, and X-02/F-07/F-03 do not become Runtime registration prerequisites |
+
+The prerequisite graph is acyclic: no prerequisite edge points back to a joint
+group member or creates a reciprocal path. Conditional applicability, such as
+C-06/C-07 activation and V-05/V-06 normal-completion behavior, is not converted
+into a prerequisite cycle.
 
 ## 14. Recommended decision order
 
@@ -2883,8 +2947,9 @@ This is a proposal, not an authorized implementation plan:
    Float64 or C-05 rejects all Float64 values. Under C-05 Option C, Type ID `3`
    is unknown/unsupported if C-03 excludes it and recognized-but-forbidden if
    C-03 includes it.
-3. Decide the pool/default relationship (C-08), then the exact default type
-   set (F-05) subject to valid CONS encodings. Then decide C-09 using the
+3. Decide C-08 and F-05 as the joint pool/default relationship pair, subject
+   to valid CONS encodings and the selected C-03/C-05–C-07 result. Then decide
+   C-09 using the
    selected canonical constant bytes from C-03/C-05–C-07 and one identity for
    both compiler interning and rejection.
 4. Decide S-02 stored Function identity and S-03 variable identity
@@ -2895,7 +2960,8 @@ This is a proposal, not an authorized implementation plan:
    duplicate descriptors, and static cross-Unit links. S-02 reserved-name
    treatment, S-03 `$this`/`$GLOBALS` treatment, and S-05 namespace/alias/
    import-target policy must remain separate explicit choices.
-5. Decide the candidate CODE layout and Unit Slot payload rules, then select
+5. Decide K-01 and S-03 as a joint-review pair for Unit Slot payload,
+   repeated references, local opcodes, and variable-symbol identity, then select
    exactly one complete K-01 bundle: A (reject repeated references and permit
    Unit `LOCAL_GET`/`LOCAL_SET`), B (permit repeated references and Unit local
    opcodes, subject to a separate Scope-cell binding contract), or C (reject
@@ -2903,13 +2969,15 @@ This is a proposal, not an authorized implementation plan:
    opcodes). Do not select or mix the repeated-reference and opcode dimensions
    independently. Preserve the exact accepted D-02 owner-local/active-Scope
    architecture and D-06 four-byte width without inferring additional
-   same-name Scope clauses. If B is selected, the separate Scope-cell binding
-   contract remains prerequisite for executable Runtime semantics.
-   Then decide minimum/empty Unit policy, Unit root/fallthrough/final height,
-   and each terminal owner/pre-stack/residual rule; preserve ADR-013 Function
-   behavior without extending it to Units.
+   same-name Scope clauses.
+   Review K-03, K-05, V-01, V-05, and V-06 as the complete Unit-verification
+   joint group. V-02 is a prerequisite for V-07/V-08; V-09 is a prerequisite
+   for V-10. V-11 is independently answerable. V-13 follows K-03/K-05/V-01;
+   V-14 follows K-01/K-02/K-03/K-05 and any active V-05/V-06 exclusive-end
+   applicability.
 6. Record an explicit static-versus-Runtime boundary for Entry Selection and
-   Function Registration.
+   review Function Registration jointly with F-03/F-07/X-02 static linking
+   without creating reciprocal prerequisites.
 7. Keep proposed numeric limits unapproved pending the separate R-08
    benchmark and maintainer-approval process.
 8. Only after a separate explicit authorization may implementation begin.
