@@ -2,9 +2,9 @@
 
 - **Status:** `READY_FOR_MAINTAINER_REVIEW`
 - **Project status:** `PHASE_3_BLOCKED`
-- **Document revision:** 1.6
+- **Document revision:** 1.7
 - **Prepared:** 2026-12-08
-- **Repository snapshot reviewed:** `ac24b28a73874c8ba9f9ed8f3888bf87190c03d3`
+- **Repository snapshot reviewed:** `276da26802b96ae48ae84bb6df0f4ce2703aaf59`
 - **Phase 3 implementation authorization:** NOT GRANTED
 - **Phase 4 authorization:** NOT GRANTED
 - **Individually answerable decisions:** 44
@@ -29,7 +29,8 @@ CONS, SYMB, FUNC, and CODE layouts; empty-pool representations; canonical
 constant and symbol ordering; table/stream offsets and exact lengths; and
 cross-Section structural invariants. Static verification additionally needs
 decisions on Unit root height/end behavior, terminal instruction ownership and
-stack requirements, symbol/name resolution, and cross-Unit static calls.
+stack requirements, exact Function/variable identities, source namespace/import
+resolution, Unit Slot/local-opcode policy, and cross-Unit static calls.
 Runtime Entry Selection and Function Registration timing are distinct: they
 may be separable from structural parsing, but the maintainer must approve that
 scope split rather than treating it as already decided.
@@ -803,14 +804,34 @@ name resolution. The exact bounded candidate grammar is:
   compiler rejects it. This grammar does not claim PHP reserves or accepts
   exactly this identifier set.
 
+Reserved-name handling is a separate concern from this identity grammar:
+
+- **A — identity-only treatment:** Keep S-02 as the lexical identity grammar
+  above and validate source-language keywords, reserved words, built-in
+  Functions, magic methods, and Runtime name collisions separately. No exact
+  reserved set is claimed by S-02.
+- **B — exact evidence-backed reserved set:** Define one set from verified
+  PHP 8.0–8.5 source authority, applying it consistently to parsing,
+  canonicalization, registration, and static resolution. This set must be
+  complete and must not mix language keywords with built-in Functions or
+  magic-method names. No such set has been established in the current
+  evidence.
+- **C — defer reserved-name policy:** Defer the source/reserved-name decision
+  and document that Profile 1.0 may encode an identity that source validation
+  or Runtime registration has not yet approved.
+
+This card does not merge serialized identity with source validity or Runtime
+registration collision policy.
+
 **Why:** UTF-8 validity does not establish a valid PHP identifier or unique
 source-to-SYMB mapping.
 
-**Options:** A — approve the exact ASCII grammar printed above. B — approve a
-different grammar only if a replacement card text specifies every byte, first
-character, subsequent characters, separator, empty-name, uppercase, non-ASCII,
-normalization, and reserved-name rule. C — defer Function identity approval
-pending a separately specified grammar.
+**Options:** A — approve the exact ASCII identity grammar and separately
+choose identity-only reserved-name treatment. B — approve a different exact
+identity grammar and, if evidence exists, an exact evidence-backed reserved
+set. C — defer identity/reserved-name approval and document the source-
+registration limitation. No option may conflate keywords, built-in Functions,
+magic methods, and Runtime name collisions.
 
 **Consequences:** Binary/canonical: stored name bytes and ordering fixed;
 cross: FUNC symbol identity depends on these bytes; static: source-to-SYMB
@@ -859,6 +880,16 @@ regular form `$[A-Za-z_][A-Za-z0-9_]*`:
   in a Unit or Function Slot remains separately unsupported until an accepted
   Scope/Runtime rule defines that behavior.
 
+The layers are:
+
+| Name | SYMB category-2 record parsing | Slot-reference validation | Runtime variable binding |
+|---|---|---|---|
+| `$this` | Candidate A accepts the record as a syntactically matching category-2 name. Alternative: reject both special names at parser time, with no separate Slot rule. | If parsed, a Slot reference to `$this` is independently unresolved; alternative parsers reject it before Slot validation. | No accepted Rule defines `$this` Scope/cell binding. It must not be inferred as ordinary local state. |
+| `$GLOBALS` | Candidate A accepts the record as a syntactically matching category-2 name. Alternative: reject it at parser time or require a separate `$GLOBALS` contract. | If parsed, a Slot reference is unresolved unless a separate policy approves a distinct global binding. | No accepted global/superglobal cell contract is established. |
+
+These alternatives keep `$this` and `$GLOBALS` unresolved rather than silently
+treating them as ordinary variables or ordinary parser rejections.
+
 This stored identity is distinct from a Local Slot ordinal and from the
 Runtime Scope variable cell to which an owner-local Slot binds.
 
@@ -866,9 +897,11 @@ Runtime Scope variable cell to which an owner-local Slot binds.
 identity rules make slot binding ambiguous.
 
 **Options:** A — approve the exact `$[A-Za-z_][A-Za-z0-9_]*` grammar printed
-above. B — approve a different exact grammar only if every listed byte rule
-and special-name policy is printed. C — defer variable-symbol grammar approval
-pending a separately specified grammar and any special-name Scope contract.
+above, with explicit maintainer policy for `$this`/`$GLOBALS` at record,
+Slot, and Runtime layers. B — approve a different exact grammar and a
+complete special-name policy at all three layers. C — defer variable-symbol
+and special-name approval pending separately specified evidence-backed
+contracts.
 
 **Consequences:** Binary/canonical: exact candidate bytes are preserved;
 cross: parameter and Slot records can reference category 2; static: identity
@@ -959,10 +992,31 @@ Runtime lookup.
 | Non-ASCII names | Reject unless a future S-02 vote adds non-ASCII support. | Do not lowercase or normalize non-ASCII bytes. |
 | Dynamic callable form | Reject unless a separate approved callable contract exists. | No dynamic callable identity is inferred. |
 
-Alias matching is exact and ASCII case-sensitive. Imported targets and
+An `use function ... as Alias` alias is exactly one ASCII identifier segment:
+`[A-Za-z_][A-Za-z0-9_]*`. It cannot contain a namespace separator. Alias
+matching is exact and ASCII case-sensitive. Imported targets and
 namespace-qualified results are canonicalized by S-02. Resolution is performed
 before canonical S-02 descriptor comparison. A call resolves only when the
 source form is supported and exactly one F-03/F-07 descriptor matches.
+
+**Candidate namespace policy.** PHP namespace syntax is not automatically in
+Profile 1.0; the following candidate policy is independently reviewable:
+
+| Source-unit namespace shape | Candidate declarations and calls |
+|---|---|
+| No namespace declaration | Unqualified names are exact global candidates; leading `\` names are absolute; `namespace\...` names reject because no current namespace exists. |
+| One namespace declaration | Its namespace applies to declarations and namespace-relative/unqualified calls that are not fully qualified or imported. |
+| Multiple declarations | The candidate may be valid only if each declaration is unbracketed and the Unit has an explicit per-declaration source context; bracketed/unbracketed mixing is unresolved. Alternative: reject all Units with multiple declarations until a separate source-context contract exists. |
+| Bracketed forms | Not established by Profile 1.0 evidence; candidate may reject bracketed namespace blocks. |
+| Unbracketed forms | Candidate may support one unbracketed namespace declaration or no namespace declaration; any exact source range mapping remains a separate implementation contract. |
+| Mixed bracketed/unbracketed forms | Reject as unsupported rather than inferring host-PHP precedence. |
+
+Which namespace applies to a declaration or call is source-context-dependent.
+The candidate does not assume host-PHP declaration sharing: each declaration
+and call must resolve against an explicit namespace context in the package.
+Without a separately approved Rule, multiple declarations, bracketed forms,
+and mixed forms remain unresolved alternatives for the maintainer to accept,
+reject, or replace.
 
 **Why:** FUNCTION_CALL validation needs exactly one canonical identity, not
 just a syntactically valid string.
@@ -1473,6 +1527,18 @@ guessing.
 
 **Options:**
 
+| Option | Repeated Unit Slot references | Unit `LOCAL_GET` / `LOCAL_SET` |
+|---|---|---|
+| A | Reject | Permit `0x02` and `0x03` |
+| B | Permit, subject to a separate Scope-cell contract | Permit `0x02` and `0x03` |
+| C | Reject; Unit Slot count must be zero | Reject `0x02` and `0x03` |
+
+These are complete bundled policy combinations, not independently selectable
+sub-decisions. A/B/C do not authorize a mixed combination such as permitting
+repeated references while rejecting local opcodes, or permitting local
+opcodes while requiring zero Slots. A mixed combination requires a new,
+fully specified option and does not currently exist.
+
 - **A — unique references plus Unit local support:** Each Unit Slot record
   contains a valid SYMB category-2 index; repeated canonical variable-symbol
   references in the same Unit Slot table reject. The Serializer maps one
@@ -1485,9 +1551,13 @@ guessing.
 - **B — repeated references plus Unit local support:** Multiple Unit Slot
   ordinals may contain the same canonical SYMB category-2 index. Permit
   `0x02`/`0x03`; operand and count rules are identical to A. Runtime details
-  for whether repeated ordinals resolve to one or more mutable cells require
-  an explicit D-02-compatible Scope contract; the K-01 representation alone
-  does not settle that contract.
+  for whether repeated ordinals resolve to the same mutable Scope cell or
+  separate mutable cells are not determined by repeated serialization.
+  Repeated SYMB references are a structural table property; observable
+  read/write behavior belongs to the executable Runtime and remains
+  conditional on a separate Scope-cell binding contract. D-02 does not
+  establish same-cell or separate-cell behavior, and K-01 Option B must not
+  be described as deciding that contract.
 - **C — reject Unit local opcodes:** Reject `0x02` and `0x03` in Unit streams
   deterministically. With no separately approved use for Unit Slot records,
   require Unit Slot count zero and reject every nonzero Unit Slot table.
@@ -1496,14 +1566,15 @@ guessing.
   without a separate decision.
 
 **Consequences:** Binary/canonical: A canonicalizes repeated variable names
-to one Slot ordinal; B permits redundancy and must specify Slot-to-Scope
-binding elsewhere; C eliminates local Slot use and normally makes a nonzero
-Unit Slot table invalid. Cross: a category-2 payload, when present, must
-resolve under S-03. Static: A/B bound Unit local operands against the owner
-Unit Slot count; C rejects the opcode IDs. Runtime: D-02 establishes
-owner-local binding to active-Scope variable cells, but the K-01 options do
-not create or approve any additional same-name cell rule; no Include/Require,
-activation, or cross-request behavior is inferred.
+to one Slot ordinal; B permits structural redundancy but does not decide
+Runtime cell identity; C eliminates local Slot use and requires a zero Unit
+Slot count. Cross: a category-2 payload, when present, must resolve under
+S-03. Static: A/B bind Unit local operands against the owner Unit Slot count;
+C rejects the opcode IDs. Structural parsing and validation do not prove
+Runtime read/write behavior. Runtime: D-02 establishes owner-local binding to
+active-Scope variable cells, but Option B remains conditional until a separate
+contract defines whether repeated ordinals map to the same or separate mutable
+cells. No Include/Require, activation, or cross-request behavior is inferred.
 
 **Parser / Serializer / Verifier:** Parser validates CODE cursors and, for
 A/B, category-2 references and local ordinals. Decoder recognizes only
@@ -1516,18 +1587,20 @@ without making D-02 decide a K-01 wire-policy choice. Function local-index
 validation remains the existing ADR-013 rule and is not used to authorize
 Unit support.
 
-**Recommended option:** No option is recommended. A and B are independent
-voteable combinations of wire duplicate policy and Unit local-opcode support;
-C is a restricted rejection plus an explicit no-Unit-Slot-use consequence.
+**Recommended option:** No option is recommended. A, B, and C are bundled
+candidate combinations; no sub-choice may be mixed or promoted independently.
 
 **Rationale:** Cursor equality is a clear candidate check for the accepted
 no-unaccounted-gap requirement; the exact equality rule itself remains open.
 The R-09 duplicate-rejection rule is not elevated by D-02/D-06.
 
 **Remains unresolved:** Approval of exact table/stream cursor layout,
-padding/overlap/trailing-byte policy, repeated-reference policy, Unit
-local-opcode support, Runtime Scope-cell binding details not established by
-D-02, Unit minimum/termination, and proposed numeric limits.
+padding/overlap/trailing-byte policy, the bundled A/B/C repeated-reference
+and Unit-local-opcode policy, and the separate Scope-cell binding contract
+required by Option B. A and C do not require that contract. D-02 does not
+settle whether repeated ordinals map to the same or separate mutable cells;
+this remaining executable Runtime detail must not be inferred from parsing.
+Unit minimum/termination and proposed numeric limits remain unresolved.
 
 **Decision K-02 — Unit records, source identity, and entry flag**
 
@@ -1715,7 +1788,7 @@ Section requirement.
 | FUNC parameter | Default index | In-range CONS record of approved default type | Cross-Section + semantic | Eligibility `UNRESOLVED` |
 | FUNC parameter/Slot | Variable symbol index | SYMB category 2 | Cross-Section structural | Candidate; `RECOMMENDED_FOR_APPROVAL` |
 | CODE Unit | `sourceSymbolIndex` | SYMB category 3 canonical source path | Cross-Section structural | Field consistency `MAINTAINER_APPROVED`; category grammar candidate |
-| CODE Unit Slot | Slot record payload | Candidate U32BE SYMB category-2 variable-symbol index; distinct from owner-local Slot ordinal and Runtime Scope cell | Cross-Section structural | Candidate; D-02/D-06 do not define payload or repeated-reference policy |
+| CODE Unit Slot | Slot record payload | Candidate U32BE SYMB category-2 variable-symbol index; distinct from owner-local Slot ordinal and Runtime Scope cell | Cross-Section structural | Candidate; K-01 bundles repeat/local-opcode policy, while S-03 determines special-variable record treatment |
 | CODE `CONST` operand | Constant index | In-range CONS ordinal | Static operand validation | ADR-013 opcode rule accepted; serialized index linkage candidate |
 | CODE Function Stream | `LOCAL_GET` / `LOCAL_SET` operand | Less than the Function's declared local count | Static semantic | ADR-013 Function-artifact rule accepted; serialized mapping candidate |
 | CODE Unit Stream | `LOCAL_GET` / `LOCAL_SET` operand | Exact ADR-013 opcode `0x02`/`0x03`, ULEB128 ordinal below the owning Unit Slot count only under K-01 support | Static semantic | Unit support/rejection is unresolved under K-01; not accepted by ADR-013 Function-local precedence |
@@ -2738,7 +2811,7 @@ are not a second primary classification for the candidate decision.
 | F-03, F-07, X-02 | Cross-Section structure and static Function linking | Yes, but linked validation depends on each result | F-03 references S-02 canonical stored identities; S-05 maps source forms before comparison. F-07's duplicate-descriptor rejection remains a recommendation. X-02 requires exactly one resolved descriptor and static arity; unresolved S-02/S-05 mappings cannot be replaced by Runtime lookup | Runtime activation and registration timing remain R-02 |
 | X-03 | Serialized METHOD_CALL profile boundary and conditional method-call resolution | Yes for the profile boundary; Option B implementation dependencies are conditional | X-01 governs Section support, including current CLAS exclusion. S-01 is relevant if a method reference uses SYMB. S-02/F-03/F-07/X-02 apply only if a later approved model maps method identities to Function identities/descriptors and their call rules; S-05 applies only if that model reuses its namespace/import rules. S-03 has no established method-identity dependency. Option B requires an explicit method-symbol representation and descriptor/member mapping, plus a CLAS decision if needed; no such future decisions or IDs are created here. ADR-013 remains the accepted opcode constraint | Option A adds no dispatch; Option B requires a separate executable Runtime contract |
 | C-08, F-05 | Static constant-use validation | C-08 relationship and F-05 exact type set are separate votes | F-05 selects the exact default-eligible set under C-08, but cannot override C-03 type presence or C-05–C-07 record validity. Float64 is default-eligible only under the selected prior Float64 decisions; arrays/expressions remain an explicit open question. CONS framing/record parsing does not depend on either vote | Runtime default evaluation is not specified |
-| K-01, S-03 | Unit Slot structure, repeated references, Unit locals, and variable-symbol identity | Yes; wire payload, duplicate policy, opcode support, and symbol identity are separate K-01/S-03 choices | D-02 explicitly says Unit and Function Local Slots are owner-local indexes bound to active Scope variable cells; no additional same-name/same-cell or activation/request/include clause is established in the accepted record. D-06 approves four-byte Slot records. S-03 supplies a candidate variable-symbol grammar. K-01 independently decides candidate category-2 payload, repeated payload references, and whether ADR-013 `0x02`/`0x03` are permitted in Unit streams. Function local-index validation is unchanged and does not authorize Unit support. | D-02 architecture is accepted; Runtime details not stated by D-02 and Scope/activation mechanics remain unresolved |
+| K-01, S-03 | Unit Slot structure, repeated references, Unit locals, and variable-symbol identity | Yes; wire payload, repeated-reference policy, opcode support, symbol identity, and Runtime cell binding are separately named contracts | D-02 explicitly says Unit and Function Local Slots are owner-local indexes bound to active Scope variable cells; no additional same-name/same-cell or activation/request/include clause is established in the accepted record. D-06 approves four-byte Slot records. S-03 supplies candidate variable-symbol grammars and unresolved special-variable alternatives. K-01 has bundled A/B/C combinations for repeated references and Unit `0x02`/`0x03`: A rejects repeats and permits locals, B permits repeats and locals subject to a separate Scope-cell contract, C rejects repeats and requires zero Slots and rejects locals. No mixed combination is authorized. Function local-index validation remains unchanged. | D-02 architecture is accepted; Runtime details not stated by D-02 and Scope/activation mechanics remain unresolved |
 | K-02, K-03, K-05, V-01, V-05, V-06 | Cross-Section structure and static Unit verification | Yes, each acceptance/semantic rule is separately answerable | Complete Unit verification needs Unit identity/source rules (K-02), minimum inventory (K-03), empty-stream policy (K-05), initial height (V-01), end behavior (V-05), and normal-end height (V-06) | Entry selection remains R-01 |
 | V-02, V-07–V-11 | Static terminal stack verification | Yes; owner kind and each terminal's pre-height/residual policy are separate votes | Complete terminal verification requires RETURN owner/height decisions (V-02, V-07, V-08), THROW owner/height decisions (V-09, V-10), and HALT pre-height (V-11). Residual-value policy is part of each height decision, not a separate vote | Throwable type checking remains separately deferred by V-04 |
 | V-13 | Static reachability policy | Yes, independently answerable | Applying the policy requires the selected stream inventory/root and decoding rules (K-03, K-05, V-01); it does not depend on terminal pre-height decisions | None |
@@ -2768,7 +2841,9 @@ This is a proposal, not an authorized implementation plan:
 4. Decide S-02 stored Function identity and S-03 variable identity
    independently, then S-05 source-form mapping. Cross-check F-03, F-07, and
    X-02 against those outcomes before deciding source identity, duplicate
-   descriptors, and static cross-Unit links.
+   descriptors, and static cross-Unit links. S-02 reserved-name treatment,
+   S-03 `$this`/`$GLOBALS` treatment, and S-05 namespace/alias policy must
+   remain separate explicit choices.
 5. Decide K-01 Unit Slot payload and repeated-reference policy separately
    from Unit `LOCAL_GET`/`LOCAL_SET` support; preserve the exact accepted D-02
    owner-local/active-Scope architecture and D-06 four-byte width without
